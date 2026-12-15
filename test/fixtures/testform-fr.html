@@ -1,0 +1,43 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Inscription concours</title>
+<style>body{font-family:sans-serif;max-width:720px;margin:40px auto}.row{margin:10px 0}.lbl{font-weight:600;display:block;margin-bottom:4px}.req{color:#c00}
+.orca-combo-box{position:relative;display:inline-block;width:260px}.orca-combo-box .trigger{border:1px solid #999;padding:8px;cursor:pointer;background:#fff}.orca-combo-box ul{display:none;position:absolute;left:0;right:0;top:100%;margin:0;padding:0;list-style:none;border:1px solid #999;background:#fff;z-index:2}.orca-combo-box.open ul{display:block}.orca-combo-box li{padding:6px 8px;cursor:pointer}.orca-combo-box li:hover{background:#eee}</style></head>
+<body>
+<h1>Participer au jeu concours</h1>
+<p id="status">idle</p>
+<form id="f" onsubmit="event.preventDefault();document.getElementById('status').textContent='SUBMITTED:'+JSON.stringify(Object.fromEntries(new FormData(this)));">
+<div class="row"><span class="lbl">1. Votre nom <span class="req">Réponse requise</span></span><input name="nom"></div>
+<div class="row"><span class="lbl">2. Votre Prénom <span class="req">Réponse requise</span></span><input name="prenom"></div>
+<div class="row"><label class="lbl" for="em">Adresse E-mail *</label><input id="em" name="email" type="email"></div>
+<div class="row"><label class="lbl">Mot de passe <input type="password" name="mdp" autocomplete="new-password"></label></div>
+<div class="row"><label class="lbl">Confirmer le mot de passe <input type="password" name="mdp2" autocomplete="new-password"></label></div>
+<div class="row"><label class="lbl">Téléphone mobile :<input type="tel" name="tel"></label></div>
+<div class="row"><label class="lbl">Adresse :<input name="adresse"></label></div>
+<div class="row"><label class="lbl">Code Postal *<input name="cp" inputmode="numeric"></label></div>
+<div class="row"><label class="lbl">Ville *<input name="ville"></label></div>
+<div class="row"><span class="lbl">Date de naissance *</span>
+  <select name="jour" aria-label="Jour"><option value="">Jour</option><option>1</option><option>13</option><option>25</option></select>
+  <select name="mois" aria-label="Mois"><option value="">Mois</option><option value="01">Janvier</option><option value="06">Juin</option><option value="12">Décembre</option></select>
+  <select name="annee" aria-label="Année"><option value="">Année</option><option>1990</option><option>1995</option><option>2000</option></select></div>
+<div class="row"><span class="lbl">Pays</span><select name="pays"><option value="">--</option><option value="FR">France</option><option value="BE">Belgique</option></select></div>
+<div class="row"><span class="lbl">Vous êtes</span><label><input type="radio" name="civ" value="M"> Un homme</label> <label><input type="radio" name="civ" value="F"> Une femme</label></div>
+<div class="row"><span class="lbl">Select A Category</span>
+  <div class="orca-combo-box" id="cat"><div class="trigger" role="combobox" aria-expanded="false" aria-haspopup="listbox" tabindex="0">Choisir…</div>
+  <ul role="listbox"><li role="option">Graphics & Design</li><li role="option">Programming & Tech</li><li role="option">Digital Marketing</li></ul>
+  <input type="hidden" name="category" value=""></div></div>
+<div class="row"><span class="lbl">Service type</span>
+  <div class="orca-combo-box" id="svc"><div class="trigger" role="combobox" aria-expanded="false" tabindex="0">Select A Service Type</div>
+  <ul role="listbox"><li role="option">Website Development</li><li role="option">WordPress</li><li role="option">Shopify</li></ul>
+  <input type="hidden" name="service" value=""></div></div>
+<div class="row"><label><input type="checkbox" name="reglement" value="oui"> J'accepte le règlement du jeu</label></div>
+<div class="row"><label><input type="checkbox" name="newsletter" value="oui"> Je souhaite recevoir la newsletter</label></div>
+<div class="row"><span class="lbl">Note</span><textarea name="note" rows="2"></textarea></div>
+<div class="row"><span class="lbl">Note</span><textarea name="note2" rows="2" placeholder="Seconde note (ambigu)"></textarea></div>
+<button type="button" onclick="alert('pub')">Participer à ce concours</button>
+<button type="submit">S'INSCRIRE</button>
+</form>
+<p>Texte d'aide : cliquez sur S'INSCRIRE pour valider. Programming & Tech est une catégorie populaire.</p>
+<script>
+document.querySelectorAll('.orca-combo-box').forEach(box=>{const t=box.querySelector('.trigger'),h=box.querySelector('input[type=hidden]');
+t.addEventListener('click',()=>{box.classList.toggle('open');t.setAttribute('aria-expanded',box.classList.contains('open'))});
+box.querySelectorAll('li').forEach(li=>li.addEventListener('click',()=>{t.textContent=li.textContent;h.value=li.textContent;box.classList.remove('open');t.setAttribute('aria-expanded','false')}))});
+</script></body></html>

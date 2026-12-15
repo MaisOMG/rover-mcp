@@ -1,0 +1,457 @@
+<!doctype html>
+<!--
+forms-bench.html: offline fixture of modern seller-dashboard widget patterns (Orca-style class names); no external resources.
+Widgets mirror their state into window.__fx; window.__fxReset() restores the initial state and returns the fresh object;
+__fx.events[] keeps the last 200 {t,id,detail} actions.
+READBACK KEYS (window.__fx)
+ overview: title ("I will " prefix enforced inside the value), category, subcategory, serviceType, tags[] (max 5), websiteType[], deliveryLanguage
+ pricing: cols.{basic|standard|premium}.{name,description,delivery,revisions,price}; saved.{col} (true after Save, false on edit); extras.{fast|revision|source}={on,price}
+ description: text, html, faq[]={q,a}     gallery: files[] (max 3)
+ inbox: rendered=[first,last] (1-based rows in DOM; 60 total, virtualized), selected={id,user}, draft, attachments[], sent[]={to,text,attachments}, quickOpen
+ brief.modalOpen; offer={description,price,delivery,revisions,extra} (null until "Send offer")
+ orders: filter, modalOpen, delivered[]={order,files,message}, extension={order,confirmed,days}
+ misc: notifications, loaded, popups[], pays, prenom, nom, login, mdp, ddn, controlled (+controlledReverts: naive el.value= sets reverted),
+       iframeSubmitted={inner_name}, cookie ('accept-en'|'accept-fr'|'settings'|null), clicks[]
+ modal: 'offer-modal' | 'deliver-modal' | null
+#msg-file clears its value after change (React uploader pattern); #gallery-file and #deliver-file keep theirs.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Fiverr-like seller UI fixture</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font-family:Macan,Arial,sans-serif;color:#444;background:#fafafa;font-size:14px}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px 140px}section,.brief-card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:20px;margin:20px 0}
+h2{font-size:18px;margin:0 0 14px}h3{font-size:14px;margin:16px 0 6px}
+label,.lbl,legend{display:block;font-weight:600;margin:12px 0 4px}label.inl{display:inline-flex;align-items:center;gap:6px;font-weight:400;margin:4px 12px 4px 0}fieldset{border:0;padding:0;margin:8px 0}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select{width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:4px;font:inherit;background:#fff}textarea{min-height:60px}
+.hint,.counter{color:#777;font-size:12px}.counter{text-align:right}.row{display:flex;gap:16px;flex-wrap:wrap}.row>*{flex:1 1 200px}
+.btn{font:inherit;font-weight:600;padding:8px 16px;border-radius:4px;border:1px solid #1dbf73;background:#1dbf73;color:#fff;cursor:pointer}.btn:disabled{background:#ccc;border-color:#ccc;cursor:not-allowed}
+.btn-ghost{background:#fff;color:#444;border-color:#ccc}.link,.btn-link{color:#1dbf73;cursor:pointer;text-decoration:underline}.btn-link{border:0;background:none;font:inherit;padding:0}
+.site-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:20px;padding:10px 20px;background:#fff;border-bottom:1px solid #ddd}.logo{font-weight:800;font-size:22px}.site-header nav{flex:1;display:flex;gap:16px}
+.icon-btn{position:relative;width:36px;height:36px;border:0;background:none;border-radius:50%;cursor:pointer;color:#666}
+.badge{position:absolute;top:2px;right:2px;padding:0 5px;border-radius:8px;background:#ff5a5f;color:#fff;font-size:10px;line-height:16px}
+.avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;background:#1dbf73;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.orca-combo-box{position:relative}.orca-combo-box__trigger{width:100%;display:flex;justify-content:space-between;padding:8px 10px;border:1px solid #ccc;border-radius:4px;background:#fff;font:inherit;color:#777;text-align:left;cursor:pointer}
+.orca-combo-box__trigger::after{content:"▾"}
+.orca-combo-box__popover,.quick-pop{position:absolute;left:0;right:0;top:100%;z-index:4;background:#fff;border:1px solid #ccc;border-radius:4px}
+.orca-combo-box__search{margin:6px;width:calc(100% - 12px)!important}.orca-combo-box__list,.quick-pop{list-style:none;margin:0;padding:4px 0;max-height:180px;overflow:auto}
+.orca-combo-box__list li,.quick-pop li{padding:8px 12px;cursor:pointer}.orca-combo-box__list li.active,.conv[aria-selected=true]{background:#f0f0f0}
+.orca-tags{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid #ccc;border-radius:4px}.orca-tags input{flex:1;min-width:120px;border:0!important;padding:4px!important;width:auto!important}
+.orca-tag{display:inline-flex;align-items:center;gap:4px;background:#eee;border-radius:14px;padding:3px 6px 3px 10px;font-size:13px}.orca-tag__remove,.thumb .rm{border:0;background:none;cursor:pointer}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:8px;vertical-align:top;text-align:left}
+.adorn{display:flex;align-items:center;gap:4px}.adorn input{flex:1}.extra{display:flex;gap:12px;align-items:center}.extra .adorn{width:140px}
+.rte-toolbar{display:flex;gap:4px;border:1px solid #ccc;border-bottom:0;padding:4px}
+.rte{min-height:120px;padding:10px;border:1px solid #ccc;outline:none}[contenteditable]:empty::before{content:attr(data-placeholder);color:#aaa}
+.faq-item{display:flex;gap:8px;margin:8px 0}.faq-item>*{flex:1}.faq-item button{flex:0 0 auto}
+.dropzone{border:2px dashed #ccc;border-radius:8px;padding:28px;text-align:center;color:#777}.dropzone.over{border-color:#1dbf73;background:#f0fbf6}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.thumb{width:120px;border:1px solid #ddd;border-radius:6px;padding:8px;font-size:12px;position:relative;word-break:break-all}.thumb .ph{height:70px;background:#eee;margin-bottom:4px}.thumb .rm{position:absolute;top:2px;right:2px}
+.inbox{display:grid;grid-template-columns:280px 1fr;border:1px solid #ddd;border-radius:8px;overflow:hidden}.inbox-list{height:300px;overflow-y:auto;position:relative;border-right:1px solid #ddd}
+.conv{position:absolute;left:0;right:0;height:56px;display:flex;gap:10px;align-items:center;padding:0 12px;cursor:pointer;border-bottom:1px solid #eee;overflow:hidden}
+.conv .meta{flex:1;min-width:0}.conv .user{font-weight:600}.conv .snip{color:#777;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.conv .unread{background:#1dbf73;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px}
+.thread-wrap{display:flex;flex-direction:column;height:300px}.thread-head{padding:10px 14px;border-bottom:1px solid #ddd;font-weight:600}
+.thread{flex:1;overflow-y:auto;padding:12px}.msg{max-width:75%;padding:8px 12px;border-radius:12px;margin:6px 0;background:#eee}.msg.out{margin-left:auto;background:#e6f7ef}
+.att-chip{display:inline-flex;gap:4px;margin:4px 4px 0 0;padding:2px 8px;border:1px solid #ccc;border-radius:12px;font-size:12px;background:#fff}.msg .att-chip{display:flex;width:max-content}
+.composer{position:relative;display:flex;gap:6px;align-items:flex-end;padding:8px;border-top:1px solid #ddd}.composer [contenteditable]{flex:1;min-height:36px;padding:8px;border:1px solid #ccc;border-radius:4px}
+.quick-pop{top:auto;bottom:100%;left:8px;right:auto;min-width:260px}
+.orca-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center}
+.orca-modal{background:#fff;border-radius:8px;padding:24px;width:min(560px,92vw);max-height:90vh;overflow:auto}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.status{padding:2px 8px;border-radius:10px;font-size:12px;background:#eee}
+.cookie-banner{position:fixed;bottom:0;left:0;right:0;z-index:10;display:flex;gap:12px;align-items:center;padding:14px 20px;background:#222;color:#fff}.cookie-banner span{flex:1}
+iframe{width:100%;height:110px;border:1px solid #ccc}
+</style></head>
+<body>
+<div id="app">
+<header class="site-header">
+<span class="logo">gigmarket.</span>
+<nav><a href="#gig-overview">Dashboard</a><a href="#orders">Orders</a><a href="#inbox">Inbox</a></nav>
+<button class="icon-btn" id="bell" type="button" aria-label="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg><span class="badge" id="notif-badge" hidden>0</span></button>
+<button class="icon-btn" id="icon-noname" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H7l-3 3z"/></svg></button>
+<span class="avatar" role="img" aria-label="Account: reejak">RJ</span>
+</header>
+<main class="wrap">
+<h1>Create a new gig</h1>
+
+<section id="gig-overview"><h2>1. Overview</h2>
+<label for="gig-title">Gig title</label>
+<input id="gig-title" type="text" maxlength="80" value="I will " aria-describedby="title-count">
+<div class="counter" id="title-count">7 / 80</div>
+<div class="row">
+<div><span class="lbl" id="lbl-cat">Category</span><div class="orca-combo-box" id="cb-cat" data-label="lbl-cat" data-placeholder="Select a category"></div></div>
+<div><span class="lbl" id="lbl-sub">Subcategory</span><div class="orca-combo-box" id="cb-sub" data-label="lbl-sub" data-placeholder="Select a subcategory"></div></div>
+<div><span class="lbl" id="lbl-svc">Service type</span><div class="orca-combo-box" id="cb-svc" data-label="lbl-svc" data-placeholder="Select a service type" data-search="Search service types"></div></div>
+</div>
+<label for="tags-input">Search tags</label>
+<div class="orca-tags" id="tags" role="group" aria-label="Search tags"><input id="tags-input" type="text" placeholder="Add up to 5 tags, press Enter" autocomplete="off"></div>
+<fieldset id="website-type"><legend>Website type</legend>
+<label class="inl"><input type="checkbox" name="website_type" value="Blog"> Blog</label><label class="inl"><input type="checkbox" name="website_type" value="E-commerce"> E-commerce</label><label class="inl"><input type="checkbox" name="website_type" value="Portfolio"> Portfolio</label>
+</fieldset>
+<fieldset id="delivery-language"><legend>Delivery language</legend>
+<label class="inl"><input type="radio" name="delivery_language" value="English"> English</label><label class="inl"><input type="radio" name="delivery_language" value="French"> French</label><label class="inl"><input type="radio" name="delivery_language" value="Spanish"> Spanish</label>
+</fieldset>
+</section>
+
+<section id="fiverr-real"><h2>1b. Real Fiverr DOM patterns</h2>
+<p class="hint">Copies of the exact structures seen on fiverr.com/manage_gigs/new: react-select with a zero-width input, a "Choose ..." box wrapping a hidden input whose options render in a body-level portal, text-transform:uppercase, an aria-live announcer.</p>
+<style>
+.rs-control{display:flex;justify-content:space-between;align-items:center;border:1px solid #ccc;border-radius:4px;padding:8px 10px;cursor:pointer;text-transform:uppercase;font-size:13px;max-width:320px}
+.rs-input{opacity:0;width:2px;height:2px;border:0;padding:0;margin:0;display:inline-block;vertical-align:middle}
+.rs-menu,.px-menu{position:absolute;z-index:30;background:#fff;border:1px solid #ccc;border-radius:4px;min-width:220px;max-height:200px;overflow:auto;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.rs-menu>div,.px-menu>div{padding:8px 12px;cursor:pointer;text-transform:uppercase;font-size:13px}.rs-menu>div:hover,.px-menu>div:hover{background:#f0f0f0}
+.px-box{display:inline-flex;gap:6px;align-items:center;border:1px solid #ccc;border-radius:4px;padding:8px 10px;cursor:pointer;text-transform:uppercase;font-size:13px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.meta-tabs{display:flex;gap:0;list-style:none;padding:0;margin:0 0 10px;border:1px solid #ddd}.meta-tabs li{padding:8px 12px;cursor:pointer;text-transform:uppercase;font-size:12px}.meta-tabs li.selected{background:#fff;font-weight:600}.meta-tabs li:not(.selected){background:#eee}
+</style>
+<div class="row">
+<div><span class="lbl">Category (react-select)</span>
+<div class="_55c47f caf3fa3" id="rs-cat"><div class="rs-control" id="rs-cat-control"><span class="rs-value" id="rs-cat-value">Select A Category</span><span aria-hidden="true">▾</span><input class="rs-input" id="rs-cat-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-haspopup="true" autocomplete="off" type="text"></div><span class="sr-only" aria-live="polite" id="rs-cat-live"></span><input type="hidden" name="category_id"></div>
+</div>
+<div><span class="lbl">Gig metadata (portal select)</span>
+<div class="metadata-options"><ul class="meta-tabs" id="meta-tabs"><li class="selected first">Website type *</li><li>Website features</li><li class="last">Plugins</li></ul>
+<header class="meta-header"><h6 id="meta-h6">Select the website type you support<span>*</span></h6></header>
+<div class="meta-single-select"><div class="_6e36b3"><span class="_2d1db4 smaller-select px-box" id="px-box"><div class="c3f47d7" id="px-value">Choose ...</div><span aria-hidden="true" style="width:11px">▾</span><input type="hidden" id="px-hidden" value=""></span></div></div>
+</div></div>
+</div>
+</section>
+
+<section id="gig-pricing"><h2>2. Pricing</h2>
+<table class="package-table" id="package-table"><thead><tr><th></th><th id="th-basic">Basic</th><th id="th-standard">Standard</th><th id="th-premium">Premium</th></tr></thead><tbody></tbody></table>
+<h3>Add extras</h3><div id="extras"></div>
+</section>
+
+<section id="gig-description"><h2>3. Description &amp; FAQ</h2>
+<span class="lbl">Description</span>
+<div class="rte-toolbar" role="toolbar" aria-label="Formatting"><button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button><button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button><button type="button" data-cmd="insertUnorderedList" aria-label="Bulleted list">≡</button></div>
+<div class="rte" id="rte" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Description" data-placeholder="Briefly describe your gig" aria-describedby="desc-count"></div>
+<div class="counter" id="desc-count">0 / 1200</div>
+<h3>FAQ</h3><div id="faq-list"></div>
+<button type="button" class="btn btn-ghost" id="add-faq">+ Add FAQ</button>
+</section>
+
+<section id="gig-gallery"><h2>4. Gallery</h2>
+<div class="dropzone" id="gallery-drop" role="group" aria-label="Gig images upload"><p><strong>Drag &amp; drop</strong> or <button type="button" class="btn-link" id="gallery-browse">Browse</button></p></div>
+<input type="file" id="gallery-file" multiple accept="image/*" style="display:none" aria-label="Upload gig images">
+<div class="thumbs" id="gallery-thumbs" role="list" aria-label="Gallery images"></div>
+</section>
+
+<section id="inbox"><h2>5. Inbox</h2>
+<div class="inbox">
+<div class="inbox-list" id="conv-list" role="list" aria-label="Conversations" tabindex="0"></div>
+<div class="thread-wrap">
+<div class="thread-head" id="thread-head">Select a conversation</div>
+<div class="thread" id="thread" role="log" aria-label="Messages"></div>
+<div id="compose-atts"></div>
+<div class="composer">
+<ul class="quick-pop" id="quick-pop" role="menu" aria-label="Quick responses" hidden></ul>
+<button type="button" class="icon-btn" id="attach-btn" aria-label="Attach file">📎</button>
+<input type="file" id="msg-file" multiple style="display:none" aria-label="Attach files to message">
+<div id="composer" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Type your message" data-placeholder="Type your message…"></div>
+<button type="button" class="btn btn-ghost" id="quick-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="quick-pop">Quick responses</button>
+<button type="button" class="btn" id="send-btn" disabled>Send</button>
+</div></div></div>
+</section>
+
+<section id="brief"><h2>6. Buyer brief</h2>
+<article class="brief-card" aria-labelledby="brief-title"><h3 id="brief-title">Landing page for a SaaS launch</h3>
+<dl><dt>Buyer</dt><dd>nina_growth</dd><dt>Budget</dt><dd>€350</dd><dt>Deadline</dt><dd>5 days</dd><dt>Description</dt><dd>Responsive landing page with a signup form, dark theme.</dd></dl>
+<button type="button" class="btn" id="create-offer">Create an offer</button></article>
+</section>
+
+<section id="orders"><h2>7. Orders</h2>
+<label for="order-filter">Status</label><select id="order-filter"><option value="">All orders</option><option value="active">Active</option><option value="late">Late</option><option value="delivered">Delivered</option><option value="completed">Completed</option></select>
+<table class="orders-table" id="orders-table"><thead><tr><th>Order #</th><th>Buyer</th><th>Gig</th><th>Due in</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section id="misc"><h2>8. Misc</h2>
+<p><a href="about:blank" target="_blank" rel="noopener" id="open-preview">Open preview</a> · <a href="#" id="open-help">Open help center</a> · <button type="button" class="btn btn-ghost" id="load-notif">Load notifications</button></p>
+<ul id="notif-list" aria-label="Notifications" hidden></ul>
+<div class="row"><div><label for="prenom">Prénom *</label><input id="prenom" name="prenom"></div><div><label for="nom">Nom :</label><input id="nom" name="nom"></div></div>
+<div class="row"><div><label for="login">E-mail ou nom d'utilisateur</label><input id="login" name="login"></div><div><label for="mdp">Mot de passe</label><input id="mdp" name="mdp" type="password" autocomplete="current-password"></div></div>
+<div class="row"><div><label for="ddn">Date de naissance *</label><input id="ddn" name="ddn" type="date"></div><div><label for="pays">Pays</label><select id="pays" name="pays"><option value="">Sélectionner</option><option value="FR">France</option><option value="BE">Belgique</option><option value="CH">Suisse</option></select></div></div>
+<label for="controlled">Display name</label><input id="controlled" name="display_name"><div class="hint">Rendered state: <code id="controlled-echo"></code></div>
+<h3>Embedded form (same-origin iframe)</h3>
+<iframe id="inner-frame" title="Embedded form" srcdoc="&lt;form id='innerForm'&gt;&lt;label&gt;Inner name &lt;input id='innerName' name='inner_name'&gt;&lt;/label&gt; &lt;button type='submit' id='inner-submit'&gt;Inner submit&lt;/button&gt;&lt;/form&gt;&lt;p id='innerStatus'&gt;idle&lt;/p&gt;&lt;script&gt;innerForm.onsubmit=function(e){e.preventDefault();innerStatus.textContent='SUBMITTED:'+innerName.value;parent.__fx.misc.iframeSubmitted={inner_name:innerName.value}}&lt;/script&gt;"></iframe>
+</section>
+</main>
+<div class="cookie-banner" id="cookie-banner" role="region" aria-label="Cookie consent"><span>We use cookies. Nous utilisons des cookies.</span><button type="button" class="btn btn-ghost" id="cookie-settings">Manage settings</button><button type="button" class="btn" id="cookie-accept-fr">Tout accepter</button><button type="button" class="btn" id="cookie-accept">Accept all</button></div>
+</div>
+
+<div class="orca-modal-overlay" id="offer-modal" hidden><div class="orca-modal" role="dialog" aria-modal="true" aria-labelledby="offer-modal-title">
+<h2 id="offer-modal-title">Create an offer</h2>
+<label for="offer-desc">Offer description</label><textarea id="offer-desc" name="offer_description" placeholder="Describe your offer"></textarea>
+<div class="row"><div><label for="offer-price">Price</label><div class="adorn"><span aria-hidden="true">€</span><input id="offer-price" type="number" min="5" step="1" name="offer_price"></div></div>
+<div><span class="lbl" id="lbl-offer-delivery">Delivery time</span><div class="orca-combo-box" id="cb-offer-delivery" data-label="lbl-offer-delivery" data-placeholder="Select"></div></div>
+<div><label for="offer-revisions">Revisions</label><select id="offer-revisions" name="offer_revisions"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="unlimited">Unlimited</option></select></div></div>
+<label class="inl"><input type="checkbox" id="offer-extra"> Add extra: fast delivery (+€20)</label>
+<div class="modal-actions"><button type="button" class="btn btn-ghost" id="offer-cancel">Cancel</button><button type="button" class="btn" id="offer-send">Send offer</button></div>
+</div></div>
+
+<div class="orca-modal-overlay" id="deliver-modal" hidden><div class="orca-modal" role="dialog" aria-modal="true" aria-labelledby="deliver-modal-title">
+<h2 id="deliver-modal-title">Deliver your work</h2>
+<div class="dropzone" id="deliver-drop" role="group" aria-label="Delivery files upload"><p><strong>Drag &amp; drop</strong> or <button type="button" class="btn-link" id="deliver-browse">Browse</button></p></div>
+<input type="file" id="deliver-file" multiple style="display:none" aria-label="Upload delivery files">
+<ul id="deliver-files" class="hint" aria-label="Delivery files"></ul>
+<label for="deliver-msg">Message to buyer</label><textarea id="deliver-msg" placeholder="Describe your delivery"></textarea>
+<div class="modal-actions"><button type="button" class="btn btn-ghost" id="deliver-cancel">Cancel</button><button type="button" class="btn" id="deliver-submit">Deliver Work</button></div>
+</div></div>
+
+<script>
+(()=>{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a)){if(v==null||v===false)continue;if(n==='class')e.className=v;else if(n.startsWith('on'))e[n]=v;else e.setAttribute(n,v===true?'':v)}e.append(...k.flat(2).filter(x=>x!=null));return e};
+const app=$('#app');
+let fx;
+const log=(t,id=null,detail=null)=>{fx.events.push({t,id,detail});if(fx.events.length>200)fx.events.shift()};
+const col=()=>({name:'',description:'',delivery:'',revisions:'0',price:''}),ext=()=>({on:false,price:''});
+const defaults=()=>({
+overview:{title:'I will ',category:'',subcategory:'',serviceType:'',tags:[],websiteType:[],deliveryLanguage:''},
+pricing:{cols:{basic:col(),standard:col(),premium:col()},saved:{basic:false,standard:false,premium:false},extras:{fast:ext(),revision:ext(),source:ext()}},
+description:{text:'',html:'',faq:[]},gallery:{files:[]},
+inbox:{rendered:[0,0],selected:null,draft:'',attachments:[],sent:[],quickOpen:false},
+brief:{modalOpen:false},offer:null,orders:{filter:'',delivered:[],extension:null,modalOpen:false},
+misc:{notifications:0,loaded:false,popups:[],pays:'',prenom:'',nom:'',login:'',mdp:'',ddn:'',controlled:'',controlledReverts:0,iframeSubmitted:null,cookie:null,clicks:[]},
+modal:null,events:[]});
+
+// combobox: <button role=combobox> + <ul role=listbox>, keyboard nav, optional typeahead filter
+const combos={};
+function mountCombo(root,options,onChange){
+const id=root.id,lbl=root.dataset.label;root.innerHTML='';
+const val=h('span',{class:'val'},root.dataset.placeholder);
+const trig=h('button',{type:'button',class:'orca-combo-box__trigger',role:'combobox','aria-expanded':'false','aria-haspopup':'listbox','aria-labelledby':lbl,'aria-controls':id+'-list'},val);
+const list=h('ul',{class:'orca-combo-box__list',role:'listbox',id:id+'-list','aria-labelledby':lbl});
+const search=root.dataset.search?h('input',{class:'orca-combo-box__search',type:'text',placeholder:root.dataset.search,'aria-label':root.dataset.search,autocomplete:'off'}):null;
+const pop=h('div',{class:'orca-combo-box__popover',hidden:true},search,list);
+root.append(trig,pop);
+let opts=options,items=[],active=-1,value='';
+const render=(q='')=>{list.innerHTML='';active=-1;items=opts.filter(o=>o.toLowerCase().includes(q.toLowerCase())).map((o,i)=>{const li=h('li',{role:'option',id:id+'-opt-'+i,'aria-selected':String(o===value)},o);li.onmousedown=e=>e.preventDefault();li.onclick=()=>select(o);list.append(li);return li});if(!items.length)list.append(h('li',{class:'hint'},'No results'))};
+const isOpen=()=>!pop.hidden;
+const open=()=>{if(isOpen())return;Object.values(combos).forEach(c=>c.close());pop.hidden=false;root.classList.add('open');trig.setAttribute('aria-expanded','true');render();if(search){search.value='';search.focus()}};
+const close=refocus=>{if(!isOpen())return;pop.hidden=true;root.classList.remove('open');trig.setAttribute('aria-expanded','false');trig.removeAttribute('aria-activedescendant');if(refocus)trig.focus()};
+const setValue=(o,silent)=>{value=o;val.textContent=o||root.dataset.placeholder;if(!silent)onChange(o)};
+const select=o=>{setValue(o);close(true);log('combo-select',id,o)};
+const move=d=>{if(!items.length)return;active=(active+d+items.length)%items.length;items.forEach((li,i)=>li.classList.toggle('active',i===active));trig.setAttribute('aria-activedescendant',items[active].id);items[active].scrollIntoView({block:'nearest'})};
+trig.onclick=()=>isOpen()?close():open();
+root.onkeydown=e=>{const k=e.key;
+if(k==='ArrowDown'){e.preventDefault();if(!isOpen())open();move(1)}
+else if(k==='ArrowUp'){e.preventDefault();move(-1)}
+else if(k==='Enter'){if(isOpen()){e.preventDefault();if(active>=0)select(items[active].textContent)}else if(e.target===trig){e.preventDefault();open()}}
+else if(k===' '&&e.target===trig){e.preventDefault();isOpen()?close():open()}
+else if(k==='Escape'){if(isOpen()){e.stopPropagation();close(true)}}
+else if(k==='Tab')close()};
+if(search)search.oninput=()=>render(search.value);
+root.onfocusout=e=>{if(!root.contains(e.relatedTarget))close()};
+return combos[id]={root,trig,get value(){return value},set:setValue,open,close,setOptions(o=options){opts=o;setValue('',true);close()}};
+}
+document.addEventListener('mousedown',e=>{Object.values(combos).forEach(c=>{if(!c.root.contains(e.target))c.close()})});
+
+// 1. overview
+const CATS={'Graphics & Design':['Logo Design','Brand Style Guides','Illustration'],'Programming & Tech':['Website Development','Website Platforms','Software Development','Mobile Apps'],'Digital Marketing':['SEO','Social Media Marketing']};
+const SERVICES=['Full website creation','Landing page','Bug fixes','Customization','Backend development','WordPress','Shopify','Webflow','Wix','Squarespace'];
+const DAYS=['1 day','2 days','3 days','4 days','5 days','6 days','7 days'];
+function initOverview(){
+const t=$('#gig-title'),P='I will ';
+const syncTitle=()=>{let v=t.value;v=v.startsWith(P)?P+v.slice(P.length).replace(/^I will\s*/,''):P+v.replace(/^\s*I will\s*/,'');if(v!==t.value){t.value=v;t.setSelectionRange(v.length,v.length)}fx.overview.title=v;$('#title-count').textContent=v.length+' / 80'};
+t.oninput=syncTitle;t.value=P;syncTitle();
+const sub=mountCombo($('#cb-sub'),[],o=>{fx.overview.subcategory=o});
+mountCombo($('#cb-cat'),Object.keys(CATS),o=>{fx.overview.category=o;fx.overview.subcategory='';sub.setOptions(CATS[o]||[])});
+mountCombo($('#cb-svc'),SERVICES,o=>{fx.overview.serviceType=o});
+const box=$('#tags'),inp=$('#tags-input');$$('.orca-tag',box).forEach(c=>c.remove());inp.value='';
+const tags=()=>$$('.orca-tag',box).map(c=>c.dataset.tag);
+const sync=()=>{fx.overview.tags=tags();inp.disabled=tags().length>=5};
+const add=raw=>{const v=raw.trim().replace(/,+$/,'');if(!v||tags().length>=5||tags().includes(v))return;const chip=h('span',{class:'orca-tag','data-tag':v},v,h('button',{type:'button',class:'orca-tag__remove','aria-label':'Remove '+v,onclick(){chip.remove();sync()}},'×'));box.insertBefore(chip,inp);sync()};
+inp.onkeydown=e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();add(inp.value);inp.value=''}else if(e.key==='Backspace'&&!inp.value){const last=$$('.orca-tag',box).pop();if(last){last.remove();sync()}}};
+inp.oninput=()=>{if(inp.value.includes(',')){inp.value.split(',').forEach(add);inp.value=''}};
+sync();
+$('#website-type').onchange=()=>{fx.overview.websiteType=$$('#website-type input:checked').map(i=>i.value)};
+$('#delivery-language').onchange=()=>{const r=$('#delivery-language input:checked');fx.overview.deliveryLanguage=r?r.value:''};
+}
+
+// 2. pricing
+const COLS=['basic','standard','premium'];
+function initPricing(){
+const tb=$('#package-table tbody');tb.innerHTML='';
+const row=(key,label,make)=>{const tr=h('tr',{},h('th',{scope:'row',id:'rh-'+key},label));COLS.forEach(c=>tr.append(h('td',{},make(c,'th-'+c+' rh-'+key))));tb.append(tr)};
+const upd=(c,k,v)=>{fx.pricing.cols[c][k]=v;fx.pricing.saved[c]=false};
+row('name','Name',(c,lb)=>h('input',{type:'text',placeholder:'Name your package','aria-labelledby':lb,oninput(){upd(c,'name',this.value)}}));
+row('description','Description',(c,lb)=>h('textarea',{placeholder:'Describe your offering','aria-labelledby':lb,oninput(){upd(c,'description',this.value)}}));
+row('delivery','Delivery time',(c,lb)=>{const d=h('div',{class:'orca-combo-box',id:'cb-delivery-'+c,'data-label':lb,'data-placeholder':'Delivery time'});mountCombo(d,DAYS,o=>upd(c,'delivery',o));return d});
+row('revisions','Revisions',(c,lb)=>h('select',{'aria-labelledby':lb,onchange(){upd(c,'revisions',this.value)}},['0','1','2','3','5','Unlimited'].map(v=>h('option',{value:v.toLowerCase()},v))));
+row('price','Price',(c,lb)=>h('div',{class:'adorn'},h('span',{'aria-hidden':'true'},'€'),h('input',{type:'number',min:5,placeholder:'5','aria-labelledby':lb,oninput(){upd(c,'price',this.value)}})));
+row('save','',c=>h('button',{type:'button',class:'btn','data-col':c,onclick(){fx.pricing.saved[c]=true;log('save',c);this.textContent='Saved ✓';setTimeout(()=>{this.textContent='Save'},1200)}},'Save'));
+const ex=$('#extras');ex.innerHTML='';
+[['fast','Extra fast delivery'],['revision','Additional revision'],['source','Source file']].forEach(([k,label])=>{
+const price=h('input',{type:'number',min:5,placeholder:'5','aria-label':label+' price',oninput(){fx.pricing.extras[k].price=this.value}});
+const wrap=h('span',{class:'adorn',hidden:true},'€',price);
+const cb=h('input',{type:'checkbox',id:'extra-'+k,onchange(){fx.pricing.extras[k].on=this.checked;wrap.hidden=!this.checked;if(!this.checked){price.value='';fx.pricing.extras[k].price=''}}});
+ex.append(h('div',{class:'extra'},h('label',{class:'inl',for:'extra-'+k},cb,' '+label),wrap));
+});
+}
+
+// 3. description + FAQ
+function initDescription(){
+const ed=$('#rte');ed.innerHTML='';
+const sync=()=>{if(!ed.textContent&&ed.innerHTML)ed.innerHTML='';const txt=ed.innerText.replace(/\n+$/,'');fx.description.text=txt;fx.description.html=ed.innerHTML;$('#desc-count').textContent=txt.length+' / 1200'};
+ed.oninput=sync;
+$$('.rte-toolbar button').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=()=>{ed.focus();document.execCommand(b.dataset.cmd);sync()}});
+sync();
+const list=$('#faq-list');list.innerHTML='';let n=0;
+const syncFaq=()=>{fx.description.faq=$$('.faq-item',list).map(f=>({q:$('input',f).value,a:$('textarea',f).value}))};
+$('#add-faq').onclick=()=>{n++;const item=h('div',{class:'faq-item'},h('input',{type:'text',placeholder:'Add a question','aria-label':'Question '+n,oninput:syncFaq}),h('textarea',{placeholder:'Add an answer','aria-label':'Answer '+n,oninput:syncFaq}),h('button',{type:'button',class:'btn btn-ghost','aria-label':'Remove FAQ '+n,onclick(){item.remove();syncFaq()}},'×'));list.append(item);$('input',item).focus();syncFaq()};
+}
+
+// drop zone helper
+function bindDrop(zone,input,browse,onFiles){
+const take=files=>{const arr=[...(files||[])];if(arr.length)onFiles(arr)};
+browse.onclick=()=>input.click();
+zone.ondragover=e=>{e.preventDefault();zone.classList.add('over')};zone.ondragleave=()=>zone.classList.remove('over');
+zone.ondrop=e=>{e.preventDefault();zone.classList.remove('over');take(e.dataTransfer&&e.dataTransfer.files)};
+input.onchange=()=>take(input.files);
+}
+
+// 4. gallery
+function initGallery(){
+const th=$('#gallery-thumbs');th.innerHTML='';
+const sync=()=>{fx.gallery.files=$$('.thumb',th).map(t=>t.dataset.name)};
+bindDrop($('#gallery-drop'),$('#gallery-file'),$('#gallery-browse'),files=>{files.forEach(f=>{if($$('.thumb',th).length>=3)return;
+const card=h('div',{class:'thumb','data-name':f.name,role:'listitem'});
+card.append(h('div',{class:'ph','aria-hidden':'true'}),h('div',{class:'name'},f.name),h('button',{type:'button',class:'rm','aria-label':'Remove '+f.name,onclick(){card.remove();sync()}},'×'));th.append(card)});
+sync()});
+sync();
+}
+
+// 5. inbox: virtualized list + composer
+const USERS=['alice_dev','marco_design','nina_growth','jonas_k','studio_nova','akira_t'];
+const SNIPS=['Hi! Is this still available?','Can you deliver by Friday?','Thanks, looks great','I sent the brief','What about revisions?'];
+const REPLIES=['Sure, I can do that.','Let me check.','Here are the files.','Perfect, thanks!'];
+const N=60,ROW=56,convs=[];
+const makeConvs=()=>{convs.length=0;for(let i=0;i<N;i++){convs.push({id:i+1,user:USERS[i%USERS.length]+(i>=USERS.length?'_'+(i+1):''),snippet:SNIPS[i%SNIPS.length],time:i<5?(i*7+3)+'m':i<20?(i-4)+'h':Math.floor(i/6)+'d',unread:i%4===0?(i%3)+1:0,msgs:[]})}};
+const msgsFor=c=>{if(!c.msgs.length){const n=3+(c.id%3);for(let i=0;i<n;i++)c.msgs.push({dir:i%2?'out':'in',text:i?REPLIES[(c.id+i)%4]:c.snippet,att:(c.id+i)%4===1?['brief_v'+(i+1)+'.pdf']:[]})}return c.msgs};
+function initInbox(){
+makeConvs();
+const list=$('#conv-list');list.innerHTML='';list.scrollTop=0;
+const spacer=h('div',{role:'presentation',style:'position:relative;height:'+N*ROW+'px'});list.append(spacer);
+const thread=$('#thread'),head=$('#thread-head');let sel=null;
+const renderList=()=>{const st=list.scrollTop,first=Math.max(0,Math.floor(st/ROW)-3),last=Math.min(N-1,Math.ceil((st+list.clientHeight)/ROW)+2);spacer.innerHTML='';
+for(let i=first;i<=last;i++){const c=convs[i];
+const rowEl=h('div',{class:'conv',role:'listitem',tabindex:0,'data-id':c.id,'aria-selected':String(sel===c.id),style:'top:'+i*ROW+'px'},
+h('span',{class:'avatar','aria-hidden':'true'},c.user.slice(0,2).toUpperCase()),
+h('div',{class:'meta'},h('div',{class:'user'},c.user),h('div',{class:'snip'},c.snippet)),
+h('div',{},h('div',{class:'hint'},c.time),c.unread?h('span',{class:'unread','aria-label':c.unread+' unread'},c.unread):null),
+h('button',{type:'button',class:'icon-btn star','aria-label':'Star '+c.user,onclick(e){e.stopPropagation();fx.inbox.starred=fx.inbox.starred||[];fx.inbox.starred.push(c.user)}},'☆'));
+rowEl.onclick=()=>select(c);spacer.append(rowEl)}
+fx.inbox.rendered=[first+1,last+1]};
+let raf=0;list.onscroll=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderList()})};
+const bubble=m=>h('div',{class:'msg '+m.dir},m.text,m.att.map(a=>h('span',{class:'att-chip'},'📎 '+a)));
+const select=c=>{sel=c.id;c.unread=0;fx.inbox.selected={id:c.id,user:c.user};head.textContent=c.user;thread.innerHTML='';msgsFor(c).forEach(m=>thread.append(bubble(m)));thread.scrollTop=thread.scrollHeight;renderList()};
+const comp=$('#composer'),send=$('#send-btn'),atts=$('#compose-atts'),quick=$('#quick-pop'),qbtn=$('#quick-btn'),mf=$('#msg-file');
+comp.innerHTML='';atts.innerHTML='';let files=[];
+const text=()=>comp.innerText.replace(/\n+$/,'');
+const syncComp=()=>{if(!comp.textContent&&comp.innerHTML)comp.innerHTML='';const t=text();fx.inbox.draft=t;send.disabled=!t.trim()};
+const setQuick=open=>{quick.hidden=!open;qbtn.setAttribute('aria-expanded',String(open));fx.inbox.quickOpen=open};
+const renderAtts=()=>{atts.innerHTML='';files.forEach((n,i)=>atts.append(h('span',{class:'att-chip'},'📎 '+n,h('button',{type:'button',class:'orca-tag__remove','aria-label':'Remove '+n,onclick(){files.splice(i,1);renderAtts()}},'×'))));fx.inbox.attachments=[...files]};
+const doSend=()=>{const t=text().trim();if(!t)return;thread.append(bubble({dir:'out',text:t,att:[...files]}));thread.scrollTop=thread.scrollHeight;fx.inbox.sent.push({to:sel?convs[sel-1].user:null,text:t,attachments:[...files]});comp.innerHTML='';files=[];renderAtts();setQuick(false);syncComp();log('send',sel,t)};
+comp.oninput=()=>{syncComp();setQuick(text().startsWith('/'))};
+comp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!send.disabled)doSend()}else if(e.key==='Escape'&&!quick.hidden)setQuick(false)};
+quick.innerHTML='';['Thanks! I will reply within 24 hours.','Could you share more details?','Sure, let me prepare an offer.'].forEach((q,i)=>quick.append(h('li',{role:'menuitem',tabindex:-1,onclick(){comp.textContent=q;setQuick(false);syncComp();comp.focus()}},q)));
+qbtn.onclick=()=>setQuick(quick.hidden);
+$('#attach-btn').onclick=()=>mf.click();
+mf.onchange=()=>{files.push(...[...mf.files].map(f=>f.name));mf.value='';renderAtts()};
+send.onclick=doSend;
+head.textContent='Select a conversation';thread.innerHTML='';renderList();renderAtts();syncComp();setQuick(false);
+}
+
+// modal: role=dialog, focus trap, Escape, inert background
+const FOC='button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"]),[contenteditable]';
+function modal(id,onOpen,onClose){
+const ov=$('#'+id),dlg=$('[role=dialog]',ov);let opener=null;dlg.tabIndex=-1;
+const focusables=()=>$$(FOC,dlg).filter(e=>!e.disabled&&!e.closest('[hidden]'));
+const open=e=>{opener=(e&&e.currentTarget)||document.activeElement;ov.hidden=false;app.setAttribute('aria-hidden','true');app.inert=true;fx.modal=id;onOpen&&onOpen();(focusables()[0]||dlg).focus();log('modal-open',id)};
+const close=()=>{if(ov.hidden)return;ov.hidden=true;app.removeAttribute('aria-hidden');app.inert=false;fx.modal=null;onClose&&onClose();if(opener&&opener.focus)opener.focus();log('modal-close',id)};
+ov.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close()}else if(e.key==='Tab'){const f=focusables();if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}};
+ov.onmousedown=e=>{if(e.target===ov)close()};
+return{open,close};
+}
+
+// 6. brief + offer modal
+function initBrief(){
+const m=modal('offer-modal',()=>{fx.brief.modalOpen=true},()=>{fx.brief.modalOpen=false});
+const dcombo=mountCombo($('#cb-offer-delivery'),DAYS,()=>{});
+$('#create-offer').onclick=e=>{$('#offer-desc').value='';$('#offer-price').value='';$('#offer-revisions').selectedIndex=0;$('#offer-extra').checked=false;dcombo.setOptions();m.open(e)};
+$('#offer-cancel').onclick=m.close;
+$('#offer-send').onclick=()=>{fx.offer={description:$('#offer-desc').value,price:$('#offer-price').value,delivery:dcombo.value,revisions:$('#offer-revisions').value,extra:$('#offer-extra').checked};log('offer-send',null,fx.offer);m.close()};
+}
+
+// 7. orders + deliver modal + confirm/prompt
+const ORDERS=[['FO1A2B3C4','marie_l','Landing page','2 days','active'],['FO2D4E6F8','jonas_k','Bug fixes','5 hours','late'],['FO3G5H7J9','studio_nova','WordPress site','—','delivered'],['FO4K6L8M0','akira_t','Shopify store','3 days','active'],['FO5N7P9Q1','pixelpat','Logo design','—','completed']];
+function initOrders(){
+const tb=$('#orders-table tbody');tb.innerHTML='';
+const m=modal('deliver-modal',()=>{fx.orders.modalOpen=true},()=>{fx.orders.modalOpen=false});
+let current=null,dfiles=[];const dl=$('#deliver-files');
+const renderD=()=>{dl.innerHTML='';dfiles.forEach(n=>dl.append(h('li',{},n)))};
+bindDrop($('#deliver-drop'),$('#deliver-file'),$('#deliver-browse'),files=>{dfiles.push(...files.map(f=>f.name));renderD()});
+ORDERS.forEach(([no,buyer,gig,due,status],i)=>{
+const tr=h('tr',{'data-status':status,'data-order':no}),acts=h('td',{});
+if(i===0)acts.append(h('button',{type:'button',class:'btn',onclick(e){current=tr;dfiles=[];renderD();$('#deliver-msg').value='';$('#deliver-file').value='';m.open(e)}},'Deliver now'));
+if(i===3)acts.append(h('a',{href:'#',class:'link',onclick(e){e.preventDefault();const ok=confirm('Request an extension for order '+no+'?');const days=ok?prompt('How many extra days?','2'):null;fx.orders.extension={order:no,confirmed:ok,days};log('extension',no,{ok,days})}},'Request extension'));
+tr.append(h('td',{},no),h('td',{},buyer),h('td',{},gig),h('td',{},due),h('td',{},h('span',{class:'status '+status},status[0].toUpperCase()+status.slice(1))),acts);tb.append(tr)});
+const filt=$('#order-filter');
+const applyFilter=()=>{fx.orders.filter=filt.value;$$('tr',tb).forEach(tr=>{tr.hidden=!!filt.value&&tr.dataset.status!==filt.value})};
+filt.onchange=applyFilter;filt.value='';applyFilter();
+$('#deliver-cancel').onclick=m.close;
+$('#deliver-submit').onclick=()=>{const no=current.dataset.order;fx.orders.delivered.push({order:no,files:[...dfiles],message:$('#deliver-msg').value});const st=$('.status',current);st.textContent='Delivered';st.className='status delivered';current.dataset.status='delivered';log('deliver',no,dfiles);m.close();applyFilter()};
+}
+
+// 8. misc
+function initMisc(){
+const badge=$('#notif-badge'),nl=$('#notif-list');badge.hidden=true;badge.textContent='0';nl.hidden=true;nl.innerHTML='';
+$('#bell').onclick=()=>{fx.misc.clicks.push('bell');nl.hidden=!nl.hidden};
+$('#icon-noname').onclick=()=>{fx.misc.clicks.push('icon-noname')};
+clearTimeout(window.__fxNotifTimer);
+$('#load-notif').onclick=()=>{window.__fxNotifTimer=setTimeout(()=>{const items=['nina_growth sent a brief','Order FO1A2B3C4 due in 2 days','New 5-star review'];nl.innerHTML='';items.forEach(t=>nl.append(h('li',{},t)));nl.hidden=false;badge.textContent=items.length;badge.hidden=false;fx.misc.notifications=items.length;fx.misc.loaded=true;log('notif-loaded')},2000)};
+$('#open-help').onclick=e=>{e.preventDefault();const w=window.open('about:blank');fx.misc.popups.push(w?'help:opened':'help:blocked')};
+$('#open-preview').onclick=()=>{fx.misc.popups.push('preview')};
+['pays','prenom','nom','login','mdp','ddn'].forEach(id=>{const el=$('#'+id);el.oninput=el.onchange=()=>{fx.misc[id]=el.value}});
+// React-style controlled input: the instance `value` setter tracks programmatic sets; an input event whose value equals the tracked one is ignored, and the render tick re-asserts state
+const c=$('#controlled'),echo=$('#controlled-echo'),desc=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+if(!c._patched){c._patched=true;Object.defineProperty(c,'value',{configurable:true,get(){return desc.get.call(this)},set(v){this._tracked=String(v);desc.set.call(this,v)}})}
+let state='';
+const render=()=>{if(desc.get.call(c)!==state){desc.set.call(c,state);fx.misc.controlledReverts++}c._tracked=state;echo.textContent=state;fx.misc.controlled=state};
+c.oninput=()=>{const v=desc.get.call(c);if(v===c._tracked)return;state=v;render()};
+clearInterval(window.__fxTick);desc.set.call(c,'');render();window.__fxTick=setInterval(render,150);
+const cb=$('#cookie-banner');cb.hidden=false;
+const accept=which=>()=>{fx.misc.cookie=which;cb.hidden=true};
+$('#cookie-accept').onclick=accept('accept-en');$('#cookie-accept-fr').onclick=accept('accept-fr');
+$('#cookie-settings').onclick=()=>{fx.misc.cookie='settings'};
+}
+
+// 1b. real Fiverr DOM patterns: react-select clone + portal "Choose ..." select
+function initFiverrReal(){
+fx.meta={category:'',websiteType:'',tab:'Website type'};
+$$('.rs-menu, .px-menu').forEach(m=>m.remove());
+const ctl=$('#rs-cat-control'),inp=$('#rs-cat-input'),val=$('#rs-cat-value'),live=$('#rs-cat-live');
+const CATS2=['Graphics & Design','Digital Marketing','Writing & Translation','Programming & Tech','Video & Animation'];
+let menu=null,q='';
+const closeRs=()=>{if(menu){menu.remove();menu=null}inp.setAttribute('aria-expanded','false');q=''};
+const openRs=()=>{if(menu)return;menu=h('div',{class:'rs-menu',id:'rs-cat-menu'});document.body.append(menu);const r=ctl.getBoundingClientRect();menu.style.left=(r.left+scrollX)+'px';menu.style.top=(r.bottom+scrollY+2)+'px';renderRs();inp.setAttribute('aria-expanded','true');inp.focus();live.textContent='Use Up and Down to choose options, press Enter to select the currently focused option.'};
+const renderRs=()=>{if(!menu)return;menu.innerHTML='';CATS2.filter(c=>c.toLowerCase().includes(q.toLowerCase())).forEach(c=>{const d=h('div',{class:'rs-option',onmousedown(e){e.preventDefault()},onclick(){pick(c)}},c);menu.append(d)});if(!menu.children.length)menu.append(h('div',{class:'hint'},'No options'))};
+const pick=c=>{fx.meta.category=c;const nv=h('span',{class:'rs-value',id:'rs-cat-value'},c);val.replaceWith(nv);ctl.insertBefore(nv,ctl.firstChild);live.textContent='option '+c+', selected. Select is focused , press Down to open the menu,';closeRs();log('rs-select',null,c)};
+ctl.onmousedown=e=>{if(e.target===inp)return;e.preventDefault();menu?closeRs():openRs()};
+inp.oninput=()=>{q=inp.value;if(!menu)openRs();renderRs()};
+inp.onkeydown=e=>{if(e.key==='Escape')closeRs();else if(e.key==='Enter'&&menu){const f=$('.rs-option',menu);if(f)pick(f.textContent)}};
+inp.onblur=()=>setTimeout(closeRs,150);
+// tabs
+const tabs=$('#meta-tabs');$$('li',tabs).forEach(li=>{li.onclick=()=>{$$('li',tabs).forEach(x=>x.classList.remove('selected'));li.classList.add('selected');fx.meta.tab=li.textContent.replace(/\s*\*$/,'').trim();$('#meta-h6').firstChild.textContent={'Website type':'Select the website type you support','Website features':'Select the features you support','Plugins':'Select the plugins you support'}[fx.meta.tab]||'Select';}});
+// portal select
+const box=$('#px-box'),pv=$('#px-value'),hidden=$('#px-hidden');const OPTS=['Choose ...','E-commerce store','Business','Landing page','Blog','Portfolio'];let pm=null;
+const closePx=()=>{if(pm){pm.remove();pm=null}};
+box.onclick=e=>{e.stopPropagation();if(pm){closePx();return}pm=h('div',{class:'px-menu',id:'px-menu'});document.body.append(pm);const r=box.getBoundingClientRect();pm.style.left=(r.left+scrollX)+'px';pm.style.top=(r.bottom+scrollY+2)+'px';OPTS.forEach(o=>pm.append(h('div',{class:'_9a1b2c',onclick(ev){ev.stopPropagation();pv.textContent=o;hidden.value=o==='Choose ...'?'':o;fx.meta.websiteType=hidden.value;closePx();log('px-select',null,o)}},o)))};
+document.addEventListener('click',()=>closePx());
+}
+
+function initAll(){initOverview();initFiverrReal();initPricing();initDescription();initGallery();initInbox();initBrief();initOrders();initMisc()}
+window.__fxReset=()=>{window.__fx=fx=defaults();
+$$('.orca-modal-overlay').forEach(o=>{o.hidden=true});app.removeAttribute('aria-hidden');app.inert=false;
+$$('input,textarea,select').forEach(f=>{if(f.type==='file')f.value='';else if(f.type==='checkbox'||f.type==='radio')f.checked=f.defaultChecked;else if(f.tagName==='SELECT')f.selectedIndex=0;else f.value=f.defaultValue});
+try{$('#inner-frame').contentDocument.forms[0].reset()}catch(e){}
+initAll();return window.__fx};
+window.__fxReset();
+})();
+</script>
+</body></html>

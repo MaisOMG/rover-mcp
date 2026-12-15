@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Rover regression fixture</title>
+<style>
+body {font:16px sans-serif;margin:30px} .category-selector__control {padding:12px;border:1px solid;width:280px;cursor:pointer}
+.dummy {width:1px;opacity:0;position:absolute} .category-option {padding:12px;cursor:pointer} [hidden] {display:none!important}
+.category-selector__menu {border:1px solid;width:280px} button {margin:8px;padding:10px}
+</style>
+<main>
+<div id="custom">
+  <div class="category-selector__control" onclick="toggleMenu()">
+    <span id="selected">Select A Service Type</span>
+    <input class="dummy" readonly aria-autocomplete="list" aria-label="hidden-control-element">
+  </div>
+  <div class="category-selector__menu" hidden>
+    <div class="category-option" onclick="choose('Scripting')">Scripting</div>
+    <div class="category-option" onclick="choose('Automations')">Automations</div>
+  </div>
+</div>
+<button id="save" onclick="saves++;setTimeout(()=>{history.pushState({},'', '?wizard=1');document.querySelector('#status').textContent='Pricing ready'},1900)">Save &amp; Continue</button>
+<button id="increment" onclick="increments++">Increment once</button>
+<p id="status">Overview</p>
+<section id="targets"><button>Last useful target</button><label>Customer email <input type="email"></label></section>
+<script>
+let toggles=0, typed=0, saves=0, increments=0;
+const menu=document.querySelector('.category-selector__menu');
+document.querySelector('.dummy').addEventListener('keydown',()=>typed++);
+function toggleMenu(){toggles++;menu.hidden=!menu.hidden}
+function choose(value){document.querySelector('#selected').textContent=value;menu.hidden=true}
+</script></main></html>

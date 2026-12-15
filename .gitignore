@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+.env
+
+# Local demos / scratch (may contain secrets — never commit)
+demo.js
+demo.sh
+demo-mouse.py
+calibrate.js
+.DS_Store
+*.local.*

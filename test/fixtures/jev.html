@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Rover OpenJev fixture</title>
+<style>
+  body { font: 18px system-ui; margin: 24px; max-width: 900px; }
+  label, input, button { margin: 10px; font: inherit; }
+  #status { padding: 30px; color: white; background: #555; min-height: 60px; }
+  .saved { background: #07852c !important; }
+</style>
+<main>
+  <h1>Account settings</h1>
+  <form onsubmit="event.preventDefault(); document.querySelector('#status').textContent='Your settings were saved successfully'; document.querySelector('#status').className='saved';">
+    <label>Email address <input type="email" name="email" required></label>
+    <button type="submit">Save changes</button>
+    <button type="button">Cancel</button>
+  </form>
+  <section id="status" aria-live="polite">No settings have been saved yet.</section>
+  <section id="reference"><h2>Reference information</h2></section>
+</main>
+<script>
+  const reference = document.querySelector('#reference');
+  for (let i = 0; i < 70; i++) {
+    const p = document.createElement('p');
+    p.textContent = `Reference row ${i + 1}: This synthetic paragraph describes the account preferences and support documentation.`;
+    reference.appendChild(p);
+  }
+</script>
+</html>

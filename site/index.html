@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rover MCP: give AI eyes, hands and memory on your real browser</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      overflow-x: hidden;
+    }
+    a { color: #FF6B00; text-decoration: none; }
+
+    /* ── NAV ── */
+    nav {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 48px;
+      border-bottom: 1px solid #1a1a1a;
+      position: fixed; top: 0; width: 100%; z-index: 100;
+      background: rgba(10,10,10,0.9); backdrop-filter: blur(20px);
+    }
+    .nav-logo { display: flex; align-items: center; gap: 10px; }
+    .nav-logo img { height: 28px; width: auto; }
+    .nav-logo span { font-size: 16px; font-weight: 800; letter-spacing: 1.5px; color: white; }
+    .nav-links { display: flex; gap: 32px; font-size: 14px; color: #aaa; }
+    .nav-links a:hover { color: white; }
+    .nav-cta {
+      background: #FF6B00; color: #000; font-weight: 700;
+      padding: 10px 24px; border-radius: 8px; font-size: 14px;
+      transition: background 0.2s;
+    }
+    .nav-cta:hover { background: #ff8533; color: #000; }
+
+    /* ── HERO ── */
+    .hero {
+      text-align: center; padding: 160px 24px 100px;
+      background: radial-gradient(ellipse at 50% 0%, rgba(255,107,0,0.08) 0%, transparent 60%);
+    }
+    .hero-logo {
+      margin: 0 auto 32px;
+      filter: drop-shadow(0 0 40px rgba(255,107,0,0.3));
+    }
+    .hero-logo img { height: 140px; width: auto; }
+    .hero h1 {
+      font-size: 56px; font-weight: 900; line-height: 1.1;
+      max-width: 800px; margin: 0 auto 20px;
+      background: linear-gradient(180deg, #fff 0%, #999 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      font-size: 20px; color: #aaa; max-width: 600px; margin: 0 auto 40px;
+      line-height: 1.6;
+    }
+    .hero-ctas { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary {
+      background: #FF6B00; color: #000; font-weight: 700;
+      padding: 14px 32px; border-radius: 10px; font-size: 16px;
+      border: none; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-primary:hover { background: #ff8533; transform: translateY(-1px); }
+    .btn-secondary {
+      background: transparent; color: #FF6B00; font-weight: 600;
+      padding: 14px 32px; border-radius: 10px; font-size: 16px;
+      border: 1px solid #FF6B00; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-secondary:hover { background: rgba(255,107,0,0.1); }
+
+    .hero-code {
+      margin: 48px auto 0; max-width: 480px;
+      background: #111; border: 1px solid #222; border-radius: 12px;
+      padding: 16px 24px; font-family: 'SF Mono', monospace; font-size: 15px;
+      color: #FF6B00; text-align: left;
+    }
+    .hero-code .dim { color: #888; }
+    .hero-code .white { color: #ddd; }
+
+    /* ── STATS ── */
+    .stats {
+      display: flex; justify-content: center; gap: 64px;
+      padding: 48px 24px; border-top: 1px solid #1a1a1a; border-bottom: 1px solid #1a1a1a;
+    }
+    .stat { text-align: center; }
+    .stat-num { font-size: 40px; font-weight: 900; color: #FF6B00; }
+    .stat-label { font-size: 13px; color: #999; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+
+    /* ── LAYERS ── */
+    .section { padding: 100px 48px; max-width: 1200px; margin: 0 auto; }
+    .section-label {
+      font-size: 12px; font-weight: 700; color: #FF6B00;
+      text-transform: uppercase; letter-spacing: 2px; margin-bottom: 12px;
+    }
+    .section-title { font-size: 40px; font-weight: 800; color: white; margin-bottom: 16px; }
+    .section-desc { font-size: 18px; color: #aaa; max-width: 600px; line-height: 1.6; margin-bottom: 48px; }
+
+    .layers-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px;
+    }
+    .layer-card {
+      background: #111; border: 1px solid #1a1a1a; border-radius: 16px;
+      padding: 28px 20px; text-align: center; transition: all 0.3s;
+      position: relative; overflow: hidden;
+    }
+    .layer-card:hover { border-color: #FF6B00; transform: translateY(-4px); }
+    .layer-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    }
+    .layer-card:nth-child(1)::before { background: #4CAF50; }
+    .layer-card:nth-child(2)::before { background: #2196F3; }
+    .layer-card:nth-child(3)::before { background: #FF9800; }
+    .layer-card:nth-child(4)::before { background: #9C27B0; }
+    .layer-card:nth-child(5)::before { background: #F44336; }
+    .layer-num { font-size: 11px; color: #888; font-weight: 700; margin-bottom: 12px; }
+    .layer-icon { font-size: 28px; margin-bottom: 12px; }
+    .layer-name { font-size: 15px; font-weight: 700; color: white; margin-bottom: 6px; }
+    .layer-desc { font-size: 12px; color: #999; line-height: 1.4; }
+    .layer-cost { font-size: 11px; color: #FF6B00; font-weight: 600; margin-top: 10px; }
+
+    /* ── FEATURES ── */
+    .features-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    }
+    .feature-card {
+      background: #111; border: 1px solid #1a1a1a; border-radius: 16px;
+      padding: 28px; transition: all 0.3s;
+    }
+    .feature-card:hover { border-color: #333; }
+    .feature-icon { font-size: 24px; margin-bottom: 14px; }
+    .feature-name { font-size: 15px; font-weight: 700; color: white; margin-bottom: 8px; }
+    .feature-desc { font-size: 13px; color: #999; line-height: 1.5; }
+    .feature-tag {
+      display: inline-block; font-size: 10px; font-weight: 600;
+      padding: 3px 8px; border-radius: 6px; margin-top: 10px;
+    }
+    .tag-free { background: rgba(76,175,80,0.15); color: #4CAF50; }
+    .tag-pro { background: rgba(255,107,0,0.15); color: #FF6B00; }
+
+    /* ── COMPARE ── */
+    .compare-table {
+      width: 100%; border-collapse: collapse;
+      background: #111; border-radius: 16px; overflow: hidden;
+    }
+    .compare-table th {
+      padding: 16px 20px; font-size: 13px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px;
+      border-bottom: 1px solid #222; text-align: left;
+    }
+    .compare-table td {
+      padding: 12px 20px; font-size: 14px;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .compare-table tr:last-child td { border-bottom: none; }
+    .check { color: #FF6B00; font-weight: 700; }
+    .cross { color: #333; }
+
+    /* ── PRICING ── */
+    .pricing-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;
+      max-width: 700px; margin: 0 auto;
+    }
+    .price-card {
+      background: #111; border: 1px solid #1a1a1a; border-radius: 20px;
+      padding: 36px 28px; text-align: center; transition: all 0.3s;
+    }
+    .price-card.featured {
+      border-color: #FF6B00;
+      background: linear-gradient(180deg, rgba(255,107,0,0.05) 0%, #111 100%);
+      transform: scale(1.04);
+    }
+    .price-tier { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: #aaa; margin-bottom: 8px; }
+    .price-card.featured .price-tier { color: #FF6B00; }
+    .price-amount { font-size: 48px; font-weight: 900; color: white; }
+    .price-amount span { font-size: 16px; color: #888; font-weight: 500; }
+    .price-desc { font-size: 14px; color: #999; margin: 12px 0 24px; }
+    .price-features { text-align: left; margin-bottom: 28px; }
+    .price-features li {
+      list-style: none; font-size: 13px; color: #aaa;
+      padding: 6px 0; border-bottom: 1px solid #1a1a1a;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .price-features li::before { content: '✓'; color: #FF6B00; font-weight: 700; }
+    .price-btn {
+      width: 100%; padding: 14px; border-radius: 10px;
+      font-size: 14px; font-weight: 700; cursor: pointer; border: none;
+      transition: all 0.2s;
+    }
+    .price-btn-free { background: #222; color: white; }
+    .price-btn-free:hover { background: #333; }
+    .price-btn-pro { background: #FF6B00; color: #000; }
+    .price-btn-pro:hover { background: #ff8533; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid #1a1a1a; padding: 48px;
+      text-align: center; color: #444; font-size: 13px;
+    }
+    footer a { color: #999; }
+    footer a:hover { color: #FF6B00; }
+    .footer-links { display: flex; justify-content: center; gap: 32px; margin-bottom: 16px; }
+
+    @media (max-width: 768px) {
+      .hero h1 { font-size: 36px; }
+      .layers-grid { grid-template-columns: repeat(2, 1fr); }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .pricing-grid { grid-template-columns: 1fr; }
+      .stats { gap: 32px; flex-wrap: wrap; }
+      nav { padding: 12px 20px; }
+      .nav-links { display: none; }
+      .section { padding: 60px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <img src="icons/logo-full.png" alt="Rover">
+    <span>ROVER MCP</span>
+  </div>
+  <div class="nav-links">
+    <a href="#layers">How it works</a>
+    <a href="#features">Features</a>
+    <a href="#license">License</a>
+    <a href="https://github.com/RavioleLabs/rover-mcp">GitHub</a>
+    <a href="https://github.com/RavioleLabs/rover-mcp/blob/main/TOOLS.md">Docs</a>
+  </div>
+  <a class="nav-cta" href="https://github.com/RavioleLabs/rover-mcp#install">Get Started</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-logo"><img src="icons/logo-full.png" alt="Rover MCP"></div>
+  <h1>Give AI eyes, hands and memory on your real browser</h1>
+  <p>Your agent drives your real Brave or Chrome, logged in to your sites. Every click and every field is read back and verified. Real-world forms, one-call scripts, a credential vault that never leaks.</p>
+  <div class="hero-ctas">
+    <a class="btn-primary" href="https://github.com/RavioleLabs/rover-mcp#install">Install</a>
+    <a class="btn-secondary" href="https://github.com/RavioleLabs/rover-mcp/blob/main/TOOLS.md">Read the docs</a>
+  </div>
+  <div class="hero-code">
+    <span class="dim">$</span> <span class="white">npx rover-mcp</span>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat"><div class="stat-num">73</div><div class="stat-label">Tools</div></div>
+  <div class="stat"><div class="stat-num">51</div><div class="stat-label">Form checks in the bench</div></div>
+  <div class="stat"><div class="stat-num">21/21</div><div class="stat-label">Real-site scenarios</div></div>
+  <div class="stat"><div class="stat-num">100%</div><div class="stat-label">Local, your machine</div></div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section class="section" id="layers">
+  <div class="section-label">How it works</div>
+  <h2 class="section-title">Install. Log in once. Automate.</h2>
+  <p class="section-desc">Rover launches its own Brave or Chrome with a dedicated profile and drives it over the DevTools Protocol. No extension, no injected scripts, no cloud.</p>
+
+  <div class="layers-grid" style="grid-template-columns: repeat(3, 1fr);">
+    <div class="layer-card">
+      <div class="layer-icon">📦</div>
+      <div class="layer-name">1. Install</div>
+      <div class="layer-desc">One command. Works with Claude Code, Cursor, Windsurf, VS Code or any MCP client.</div>
+    </div>
+    <div class="layer-card">
+      <div class="layer-icon">🔑</div>
+      <div class="layer-name">2. Log in once</div>
+      <div class="layer-desc">Sign in to your sites in the Rover window. Sessions persist across runs; your everyday profile is never touched.</div>
+    </div>
+    <div class="layer-card">
+      <div class="layer-icon">🚀</div>
+      <div class="layer-name">3. Automate</div>
+      <div class="layer-desc">Your agent scans, clicks, types and fills forms, and Rover reads every result back before it says done.</div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <div class="section-label">Features</div>
+  <h2 class="section-title">Built for real sites, not demo pages.</h2>
+  <p class="section-desc">Numbered, stable ids on every control. Verified actions. Forms as they really are. Whole sequences in one call.</p>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">🔍</div>
+      <div class="feature-name">Scan with stable ids</div>
+      <div class="feature-desc">The accessibility tree with a numbered id on every control, iframes inlined. Ids stay stable across scans; "changes" mode returns only what moved, a fraction of a screenshot's tokens.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">✅</div>
+      <div class="feature-name">Verified actions</div>
+      <div class="feature-desc">Every click, type, select and upload reads the result back (value, chip, option, file count) and reports the page state: navigated, new tab, dialog, challenge. A mismatch is reported, never hidden.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📝</div>
+      <div class="feature-name">Real-world forms</div>
+      <div class="feature-desc">React-controlled inputs, contenteditable editors, react-select and portal menus, typeahead, tag inputs, checkbox and radio groups, date pickers, drop-zone uploads, French labels with decorations.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🧠</div>
+      <div class="feature-name">Script mode</div>
+      <div class="feature-desc">Inspect once, then run the whole sequence in one call: click, type, fill, select, upload, wait, read, extract, if, repeat, assert, with captured variables and a resume point when something changes.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🔐</div>
+      <div class="feature-name">Secure vault + 2FA</div>
+      <div class="feature-desc">Keychain or AES-256 storage, placeholders substituted server-side, TOTP codes, session save and restore. Secrets never appear in output, logs or command lines.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🖱️</div>
+      <div class="feature-name">Real browser, real profile</div>
+      <div class="feature-desc">Your own Brave or Chrome profile with its logins. Human-paced input on sites with bot protection, no fingerprint spoofing, optional real mouse and keyboard.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📚</div>
+      <div class="feature-name">Site playbooks</div>
+      <div class="feature-desc">Verified routes, widget types and the exact call sequence for the multi-step tasks of known sites, so the agent inspects once and scripts the rest.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⏳</div>
+      <div class="feature-name">Long waits</div>
+      <div class="feature-desc">Poll for minutes until a message arrives or a status flips, with cheap change detection instead of repeated full scans.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">📑</div>
+      <div class="feature-name">Full browser control</div>
+      <div class="feature-desc">Tabs, popups, dialogs, downloads, cookies, storage, network capture, PDF, clipboard, OS-level mouse and keyboard, OCR and a Vision loop as last resorts.</div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY -->
+<section class="section">
+  <div class="section-label">Why Rover?</div>
+  <h2 class="section-title">Agents fail on real sites for three reasons. Rover removes them.</h2>
+  <p class="section-desc">They cannot tell whether an action worked, they choke on custom widgets, and they burn tokens re-scanning whole pages. Rover verifies every action, handles the widgets real apps use, and returns only what changed.</p>
+</section>
+
+<!-- LICENSE -->
+<section class="section" id="license">
+  <div class="section-label">License</div>
+  <h2 class="section-title" style="text-align:center">Source available. Free to run and audit.</h2>
+  <p class="section-desc" style="text-align:center;margin:0 auto 24px">Rover MCP is published under the Business Source License 1.1: read it, audit it, self-host it and use it inside your organisation at no cost. Offering it as a hosted service or a competing product requires a commercial license. Each release becomes Apache 2.0 four years after publication.</p>
+  <p style="text-align:center"><a class="btn-primary" href="https://github.com/RavioleLabs/rover-mcp/blob/main/LICENSE">Read the license</a></p>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-links">
+    <a href="https://github.com/RavioleLabs/rover-mcp">GitHub</a>
+    <a href="https://github.com/RavioleLabs/rover-mcp/blob/main/TOOLS.md">Documentation</a>
+    <a href="https://github.com/RavioleLabs/rover-mcp/issues">Issues</a>
+    <a href="https://raviolelabs.com">Contact</a>
+  </div>
+  <p>Rover MCP, built by <a href="https://raviolelabs.com">RavioleLabs</a></p>
+</footer>
+
+</body>
+</html>

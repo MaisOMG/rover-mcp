@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Rover Test Form</title>
+<style>body{font-family:sans-serif;max-width:700px;margin:40px auto}label{display:block;margin-top:12px}.cookie{position:fixed;bottom:0;left:0;right:0;background:#222;color:#fff;padding:12px}iframe{width:100%;height:120px}</style></head>
+<body>
+<h1>Rover Test Form</h1>
+<p id="status">idle</p>
+<form id="f" onsubmit="event.preventDefault();document.getElementById('status').textContent='SUBMITTED:'+JSON.stringify(Object.fromEntries(new FormData(this)));">
+<label>Email <input type="email" name="email" placeholder="you@example.com" autocomplete="email"></label>
+<label>Password <input type="password" name="password" autocomplete="current-password"></label>
+<label>First name <input name="first_name"></label>
+<label>Phone <input type="tel" name="phone"></label>
+<label>Country <select name="country"><option value="">--</option><option value="fr">France</option><option value="us">United States</option><option value="de">Germany</option></select></label>
+<label>Birth date <input type="date" name="birth"></label>
+<label>Bio <textarea name="bio" rows="3"></textarea></label>
+<label><input type="checkbox" name="tos" value="yes"> I accept the terms</label>
+<label><input type="radio" name="plan" value="basic"> Basic</label>
+<label><input type="radio" name="plan" value="pro"> Pro</label>
+<label>Avatar <input type="file" name="avatar"></label>
+<div id="custom-dd" style="margin-top:12px"><button type="button" id="dd-trigger" onclick="document.getElementById('dd-menu').style.display='block'">Choose category ▾</button>
+<div id="dd-menu" style="display:none;border:1px solid #999;padding:6px"><div role="option" onclick="document.getElementById('dd-trigger').textContent='Web Development';document.getElementById('dd-menu').style.display='none'">Web Development</div><div role="option" onclick="document.getElementById('dd-trigger').textContent='Design';document.getElementById('dd-menu').style.display='none'">Design</div></div></div>
+<button type="submit" id="submit">Create account</button>
+</form>
+<button id="delayed" onclick="setTimeout(()=>{const d=document.createElement('div');d.id='late';d.textContent='Late content loaded';document.body.appendChild(d)},1500)">Load delayed content</button>
+<button id="alertbtn" onclick="document.getElementById('status').textContent='confirm:'+confirm('Are you sure?')">Trigger confirm</button>
+<a href="#" id="hoverme" onmouseover="this.textContent='HOVERED'">Hover me</a>
+<table id="t"><tr><th>Gig</th><th>Price</th></tr><tr><td>Logo design</td><td>$50</td></tr><tr><td>Landing page</td><td>$300</td></tr></table>
+<iframe srcdoc="<button id='inner'>Inner button</button>"></iframe>
+<div class="cookie" id="cookie"><span>We use cookies</span> <button onclick="document.getElementById('cookie').remove()">Accept all</button></div>
+<script>localStorage.setItem('rover_test','42');document.cookie='rover_c=1;path=/';console.log('console-probe');fetch('data:application/json,{"ok":true}').then(r=>r.json()).then(j=>console.log('fetched',j));</script>
+</body></html>

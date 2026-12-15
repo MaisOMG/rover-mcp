@@ -1,0 +1,68 @@
+{
+  "name": "rover-mcp",
+  "version": "2.0.0",
+  "description": "Browser automation MCP for real, logged-in sites: 73 tools, verified actions, real-world forms, one-call scripts, credential vault. Works with Claude Code, Cursor, Windsurf.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "rover-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist/index.js",
+    "README.md",
+    "TOOLS.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "browser-automation",
+    "claude",
+    "ai-agent",
+    "playwright",
+    "cursor",
+    "windsurf"
+  ],
+  "license": "BUSL-1.1",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RavioleLabs/rover-mcp"
+  },
+  "homepage": "https://github.com/RavioleLabs/rover-mcp",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.js --external:playwright-core --banner:js='#!/usr/bin/env node'",
+    "dev": "npm run build && node dist/index.js",
+    "prepublishOnly": "npm run typecheck && npm run build && npm run docs",
+    "watch": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.js --external:playwright-core --banner:js='#!/usr/bin/env node' --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node test/smoke.mjs",
+    "test:jev": "node test/jev.mjs",
+    "test:catalogue": "node test/catalogue.mjs",
+    "test:jev:browser": "node test/jev-browser.mjs",
+    "measure:context": "node scripts/measure-context.mjs",
+    "test:live": "node test/smoke.mjs --live && node test/forms-bench.mjs",
+    "test:forms": "node test/forms-bench.mjs",
+    "test:practice": "node test/practice.mjs",
+    "test:sweep": "node test/sweep.mjs",
+    "docs": "node scripts/gen-docs.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.79.0",
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "playwright-core": "1.63.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  },
+  "bugs": {
+    "url": "https://github.com/RavioleLabs/rover-mcp/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "patchright": "^1.63.0"
+  }
+}

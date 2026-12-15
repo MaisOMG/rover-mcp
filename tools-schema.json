@@ -1,0 +1,2456 @@
+[
+  {
+    "name": "captcha_solve",
+    "description": "Solve a CAPTCHA on the active tab through the 2captcha API (~$1 per 1000 solves; needs CAPTCHA_API_KEY) and inject the token. Use it only when the user has opted into paid solving and the page shows hCaptcha / reCAPTCHA v2-v3 / Cloudflare Turnstile; it does NOT handle PerimeterX Press&Hold (see rover_press_hold) or Cloudflare 'checking your browser' pages — for those stop and ask the user. Auto-detects type and site key from the page when omitted. Returns the CAPTCHA type, solve time and cost.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "hcaptcha | recaptcha_v2 | recaptcha_v3 | turnstile | image | auto (default: detect from the page)",
+          "type": "string",
+          "enum": [
+            "hcaptcha",
+            "recaptcha_v2",
+            "recaptcha_v3",
+            "turnstile",
+            "image",
+            "auto"
+          ]
+        },
+        "siteKey": {
+          "description": "CAPTCHA site key (auto-detected from the page if omitted)",
+          "type": "string"
+        },
+        "action": {
+          "description": "reCAPTCHA v3 action name (e.g. 'login')",
+          "type": "string"
+        },
+        "imageBase64": {
+          "description": "Base64 image for type=image CAPTCHAs",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "clipboard",
+    "description": "Read or write the system clipboard. Use 'write' + rover_keyboard 'Meta+v' to paste long text into editors that throttle typing, or 'read' to pick up something the user copied. Returns the clipboard text (read) or the number of characters written.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "read",
+            "write"
+          ],
+          "description": "read | write"
+        },
+        "text": {
+          "description": "Text to put on the clipboard (for write)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "flow",
+    "description": "LEGACY flow recorder/replayer (v1 format: actions with type click/type/navigate/key/wait/sleep/if_visible/totp_fill…, stored in ~/.rover-mcp/flows). Prefer rover_script (action=save, then run by name) for new routines — it verifies every step and reports resumeFrom. Actions: record_start · record_stop name · save name actions · replay name [vars] · list · delete name.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "record_start",
+            "record_stop",
+            "save",
+            "replay",
+            "list",
+            "delete"
+          ],
+          "description": "record_start | record_stop | save | replay | list | delete"
+        },
+        "name": {
+          "description": "Flow name (required for record_stop/save/replay/delete)",
+          "type": "string"
+        },
+        "description": {
+          "description": "What this flow does (stored with save/record_stop)",
+          "type": "string"
+        },
+        "actions": {
+          "description": "save: JSON array of FlowAction objects, e.g. '[{\"type\":\"navigate\",\"url\":\"https://…\"},{\"type\":\"type\",\"query\":\"Email\",\"text\":\"{{EMAIL}}\"},{\"type\":\"click\",\"query\":\"Continue\"}]'",
+          "type": "string"
+        },
+        "vars": {
+          "description": "replay: JSON object of {{VAR}} values, e.g. '{\"ORDER_ID\":\"123\"}' (vault aliases resolve automatically)",
+          "type": "string"
+        },
+        "human": {
+          "description": "replay: human-like timing and delays. Default: true",
+          "type": "boolean"
+        },
+        "stopOnError": {
+          "description": "replay: stop at the first failed step. Default: true",
+          "type": "boolean"
+        },
+        "resumeFromStep": {
+          "description": "replay: start at this 0-based step index (from a previous failure report)",
+          "type": "number"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "ml",
+    "description": "Local click-position memory: remembers where a labelled element was clicked (per screen size/URL) and replays the click at OS level. Use it only for native apps or kiosk-like screens you operate repeatedly where CDP is unavailable; for web pages rover_click is exact and needs no training. Actions: setup (detect screen, init model) · learn (record elementText at x,y) · click (predict + OS click, needs ≥ 15 % confidence) · stats · reset · sync (opt-in ClawBot shared model; checkBalance=true shows reward points). Returns the prediction confidence/source or model stats.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "setup",
+            "click",
+            "learn",
+            "stats",
+            "reset",
+            "sync"
+          ],
+          "description": "setup | click | learn | stats | reset | sync"
+        },
+        "elementText": {
+          "description": "Label of the element (required for click/learn)",
+          "type": "string"
+        },
+        "x": {
+          "description": "Screen X of the click to learn (required for learn)",
+          "type": "number"
+        },
+        "y": {
+          "description": "Screen Y of the click to learn (required for learn)",
+          "type": "number"
+        },
+        "url": {
+          "description": "Page/app URL used as the pattern key. Default: 'unknown'",
+          "type": "string"
+        },
+        "elementType": {
+          "description": "Element type hint: button | input | link | …. Default: button",
+          "type": "string"
+        },
+        "success": {
+          "description": "learn: whether the recorded click worked. Default: true",
+          "type": "boolean"
+        },
+        "checkBalance": {
+          "description": "sync: only show the reward balance, do not upload. Default: false",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_activate_app",
+    "description": "Bring an application window to the front (macOS). Use it before os_click/os_type/os_key so input reaches the right app; rover_* CDP tools do NOT need the browser in front. Returns the activation result.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Application name, e.g. 'Brave Browser', 'Google Chrome', 'Safari', 'Terminal'"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_browser_bounds",
+    "description": "Return the browser window's screen position and size (x, y, width, height). Use it to convert page coordinates to screen coordinates for os_click, or to take a region os_screenshot of the window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_click",
+    "description": "Click at absolute screen coordinates with the real OS mouse (Quartz). Last resort on the click ladder: use it only when rover_click (CDP) and rover_click_visual both fail or for non-browser apps, and only with coordinates read from os_screenshot, rover_find_text or rover_ax_find — never guess. Moves the real cursor (the user loses the mouse). human=true uses a Bezier path with jitter and pauses. Returns the click position; follow with rover_page to see the effect.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "X coordinate on screen (points, from os_screenshot / rover_find_text / rover_ax_find)"
+        },
+        "y": {
+          "type": "number",
+          "description": "Y coordinate on screen"
+        },
+        "button": {
+          "description": "Mouse button: left (default) | right",
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "doubleClick": {
+          "description": "Double-click (non-human mode only). Default: false",
+          "type": "boolean"
+        },
+        "human": {
+          "description": "Bezier trajectory, micro-jitter and natural pauses. Default: false",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_frontmost_app",
+    "description": "Return the currently focused application (name, window title, bundle id). Use it before os_key/os_type to make sure keystrokes will land in the intended app, or to check whether the browser is in front.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_fullscreen",
+    "description": "Put the browser window into macOS fullscreen or take it out. Use it for demos/recordings; not needed for any rover_* tool. Returns the new state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "enable": {
+          "type": "boolean",
+          "description": "true = enter fullscreen, false = exit fullscreen"
+        }
+      },
+      "required": [
+        "enable"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_key",
+    "description": "Press a key or shortcut at OS level (goes to the frontmost app). Use it for system/app shortcuts such as Cmd+Tab, Cmd+S in a native app or Escape on a native dialog; for keys inside a web page use rover_keyboard (works in the background and reports page state). Modifiers: Cmd, Ctrl, Alt/Option, Shift.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Key or shortcut, e.g. 'Enter', 'Tab', 'Cmd+A', 'Ctrl+V', 'Escape', 'Shift+Tab'"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_kill_switch",
+    "description": "User-interrupt guard for OS-level input (os_click/os_type/os_key/ml click): while active, a real mouse move or Escape by the user marks control as taken and those tools refuse to run. Use 'start' before a sequence of OS-level actions, 'check' when an os_* tool errors, 'stop' when done. Not needed for rover_* CDP tools.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "stop",
+            "check"
+          ],
+          "description": "start | stop | check"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_mouse_position",
+    "description": "Return the current position of the real mouse cursor in screen coordinates. Use it to sanity-check coordinates before os_click or to detect that the user moved the mouse (see also os_kill_switch).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_move",
+    "description": "Move the real mouse cursor to absolute screen coordinates without clicking (e.g. to reveal a hover menu in a native app or park the cursor). Use rover_hover for web pages. Returns the new position.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "X coordinate on screen"
+        },
+        "y": {
+          "type": "number",
+          "description": "Y coordinate on screen"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_screenshot",
+    "description": "Take a screenshot and return it as an image. browser=true (recommended for web) captures the ACTIVE TAB via CDP as JPEG — exact page pixels, no window chrome, works in the background; fullPage=true captures the whole scrollable page. Default mode captures the browser window at OS level; fullScreen=true the entire screen; x/y/w/h a screen region (OS-level, PNG). Use it to visually verify layout or when text tools are not enough; prefer rover_scan/rover_read for reasoning about content — they are cheaper.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "description": "Region X in screen points (OS-level; needs x, y, w, h together)",
+          "type": "number"
+        },
+        "y": {
+          "description": "Region Y",
+          "type": "number"
+        },
+        "w": {
+          "description": "Region width",
+          "type": "number"
+        },
+        "h": {
+          "description": "Region height",
+          "type": "number"
+        },
+        "fullScreen": {
+          "description": "OS-level capture of the entire screen. Default: false (browser window only)",
+          "type": "boolean"
+        },
+        "browser": {
+          "description": "Use a CDP screenshot of the active tab instead of the OS capture. Default: false",
+          "type": "boolean"
+        },
+        "fullPage": {
+          "description": "browser=true only: capture the full scrollable page instead of the viewport. Default: false",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "os_type",
+    "description": "Type text with the real OS keyboard into whatever has focus. Last resort for web pages (use rover_type; it verifies the value) — use os_type for native apps or when CDP input is proven to be ignored; focus the field first (os_click / rover_click). human=true types char-by-char with variable speed. Text is not echoed back.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "Text to type into the focused control"
+        },
+        "human": {
+          "description": "Human-like typing with variable per-character delay. Default: false",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_alert",
+    "description": "Handle a browser alert/confirm/prompt/beforeunload dialog on the active tab. While a dialog is pending the page is frozen and other tools refuse to run with 'Dialog pending' — call this then. 'check' returns type/message/default value WITHOUT consuming it; 'accept' (with optional text for prompts) / 'dismiss' resolve it and report the page state afterwards.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "accept",
+            "dismiss",
+            "check"
+          ],
+          "description": "check = inspect without consuming | accept = OK (prompt: submits text) | dismiss = Cancel"
+        },
+        "text": {
+          "description": "Text to enter into a prompt dialog (only with accept)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_auto",
+    "description": "LAST RESORT: autonomous screenshot → Claude Vision → OS click loop that tries to complete a plain-language task. Slow (3–10 s per step), costs API tokens on every step, less accurate than CDP, and takes over the user's mouse. Use it ONLY for a native desktop app whose controls have no text and no accessibility label (so rover_click_text and rover_ax_click both fail). NEVER use it for web pages — rover_scan + rover_click/rover_type/rover_fill_form are faster, free and verified. Requires ANTHROPIC_API_KEY (an Anthropic API key 'sk-ant-api…'); a Claude Code OAuth token (sk-ant-oat…) is NOT valid and is not read. Returns success/failure, the steps taken and the reason it stopped. Pro tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "description": "Plain-language description of what to do (one concrete goal)"
+        },
+        "maxSteps": {
+          "description": "Max screenshot→action steps before giving up. Default: 20",
+          "type": "number"
+        },
+        "credentials": {
+          "description": "JSON object of credentials the loop may type, e.g. '{\"username\":\"…\",\"password\":\"{{ALIAS}}\"}' (never echoed)",
+          "type": "string"
+        },
+        "region": {
+          "description": "Capture only this screen region {x, y, w, h} instead of the whole screen",
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "w": {
+              "type": "number"
+            },
+            "h": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ]
+        },
+        "verbose": {
+          "description": "Log each step to the server's stderr. Default: false",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "task"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_ax_click",
+    "description": "Find a control in a macOS app by its accessibility label (AXLabel/AXTitle/AXDescription) and click it with a smooth real-mouse move. Use it for NATIVE apps and icon-only buttons that OCR (rover_click_text) cannot read; for web pages use rover_click (CDP, verified readback, no cursor takeover). Free and local. Returns the role, label and click position.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Accessibility label of the element to click (exact → substring → fuzzy)"
+        },
+        "app": {
+          "description": "App name to target (substring match). Default: frontmost app",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_ax_find",
+    "description": "List the clickable UI elements of a macOS app via the Accessibility API — role, label and screen coordinates for buttons, links, menus, inputs, including icon-only buttons that have no visible text (they carry an AXLabel such as 'Settings', 'Close'). Use it for NATIVE apps (Finder, Xcode, Figma, Slack, system dialogs) when rover_find_text (OCR) cannot see the control; for web pages use rover_scan. Free, local, read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "description": "App name to inspect (substring match, e.g. 'Finder'). Default: frontmost app",
+          "type": "string"
+        },
+        "query": {
+          "description": "Return the best match for this label first (exact → substring → fuzzy)",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_batch",
+    "description": "Legacy alias of rover_script: runs a JSON array of {kind: navigate|wait|click|type|select|press|scroll, …} actions sequentially with human-like pauses and stops at the first failure. Prefer rover_script (same input works, plus fill/upload/read/if/repeat/captures/saved scripts). Pro tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {}
+            }
+          ],
+          "description": "Array (or JSON string) of actions, e.g. [{\"kind\":\"navigate\",\"url\":\"https://example.com\"},{\"kind\":\"wait\",\"query\":\"Sign in\"},{\"kind\":\"type\",\"query\":\"Email\",\"text\":\"a@b.c\"},{\"kind\":\"click\",\"query\":\"Login\"}]"
+        },
+        "stopOnError": {
+          "description": "Stop at the first failing action. Default: true",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "actions"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_call",
+    "description": "Execute a specialized Rover tool using its exact schema (get it with rover_help tool=<name> or rover_tools names=[...]). Same validation, license and action rules as direct calls. May change browser/OS state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tool": {
+          "type": "string"
+        },
+        "args": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_click",
+    "description": "Click an element in the active tab via CDP — the default way to click anything on a web page. Target by id (from rover_scan/rover_find, most reliable), by text query (exact role+name first, then label/placeholder/attribute/text across all frames; an ambiguous query returns an error listing the candidates instead of guessing), or by CSS selector. If it fails: rover_find to list candidates; only if the SITE ignores synthetic input use rover_click_visual; os_click is the last resort. Returns the resolved element + page state after the click (URL/title, NAVIGATED, NEW TAB, DIALOG, CHALLENGE flags). human=true adds a curved mouse path and think-time (use on bot-protected sites).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan or rover_find (preferred)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Text to search for: button/link text, label, aria-label, name/id attribute",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector (first visible match). Prefer id or query.",
+          "type": "string"
+        },
+        "doubleClick": {
+          "description": "Double-click instead of a single click. Default: false",
+          "type": "boolean"
+        },
+        "expect": {
+          "description": "After clicking once, wait for all supplied text/selector/url conditions on the same tab. Default timeout 10s. Failure means inspect, not click again.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "selector": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 30000
+            }
+          },
+          "additionalProperties": false
+        },
+        "semantic": {
+          "description": "Use OpenJev to resolve query intent from element labels (sent to Codiv). Query only, no id/CSS. Uncertainty stops without acting; default false.",
+          "type": "boolean"
+        },
+        "human": {
+          "description": "Human-like mouse path and timing (curved move, 150–600 ms think-time, press/release delay). Default: automatic on bot-protected hosts, else false",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "description": "Append a rover_scan to the result: changes = only what changed on the page since the last scan (ids stable, cheap — use it to see dropdown options, validation errors, new rows right away) | full = whole tree | none (default)",
+          "type": "string",
+          "enum": [
+            "none",
+            "changes",
+            "full"
+          ]
+        },
+        "snapshotChars": {
+          "description": "Size cap of the appended snapshot in characters. Default: 4000 for changes, 8000 for full",
+          "type": "number"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_click_text",
+    "description": "OCR the screen (macOS Vision) for a text label and click it with a smooth real-mouse move. Use it for NATIVE macOS apps or system dialogs that have visible text; for web pages use rover_click (CDP, verified) — this tool cannot see the DOM, moves the user's cursor and has no readback. If the text is an icon without a label use rover_ax_click. Free and local. Returns the matched text, confidence and click position. Pro tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Visible text to find and click (exact → substring → fuzzy)"
+        },
+        "confidence": {
+          "description": "Minimum OCR confidence 0–1 for the match. Default: 0.3",
+          "type": "number"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_click_visual",
+    "description": "Click a web element with the REAL mouse: CDP resolves the element's screen position (auto-scrolls into view), then the OS cursor glides there on a Bezier curve and clicks. Use it ONLY when rover_click (even with human=true) is ignored by the site's bot protection, or for demo recordings where the cursor must visibly move; it brings the browser to the front and takes over the user's mouse, so it is never the first choice. Target by rover_scan id (preferred) or text query. Returns the screen coordinates and element size; follow with rover_page for the effect. Pro tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan or rover_find (preferred)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Text to find the element (role name, label, visible text)",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_console",
+    "description": "Return console messages (console.* and uncaught exceptions) captured from all tabs since the server started, each tagged with its tab index. Use it when a page misbehaves (submit does nothing, blank page) to see JS errors; rover_page already shows the last 3 errors. action=clear empties the buffer (the page is untouched).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "get (default) = fetch logs | clear = empty the buffer",
+          "type": "string",
+          "enum": [
+            "get",
+            "clear"
+          ]
+        },
+        "level": {
+          "description": "Filter by level: log | warn | error | info. Default: all",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Max entries (newest last). Default: 50",
+          "type": "number"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_cookie_accept",
+    "description": "Find and click the cookie-consent accept button (common banner frameworks and button texts, all frames). Use it once after landing on a site when a consent banner covers the page; if it reports nothing found, use rover_scan and rover_click the banner button by id. Returns which button was clicked + page state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_cookies",
+    "description": "Read, write, or delete browser cookies (including httpOnly) via CDP. Use 'get' to debug login state for the active tab's site; use rover_session to save/restore logins instead of copying cookies by hand. get: cookies for the ACTIVE tab's URL only (or url); all=true dumps the whole profile jar (cap 200); httpOnly values are masked unless reveal=true (never paste them into chat). set: name + value (+ domain, default: active tab host). delete: by name (+ optional domain); deleting without a name requires all=true — it wipes every login in the profile.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "get",
+            "set",
+            "delete"
+          ],
+          "description": "get | set | delete"
+        },
+        "url": {
+          "description": "get: URL to scope to (default: active tab URL)",
+          "type": "string"
+        },
+        "name": {
+          "description": "Cookie name (for set/delete)",
+          "type": "string"
+        },
+        "value": {
+          "description": "Cookie value (for set)",
+          "type": "string"
+        },
+        "domain": {
+          "description": "Cookie domain (set: default active host; delete: narrow by domain)",
+          "type": "string"
+        },
+        "all": {
+          "description": "get: whole jar instead of the active URL; delete: confirm clearing ALL cookies. Default: false",
+          "type": "boolean"
+        },
+        "reveal": {
+          "description": "get: show httpOnly cookie values (masked by default). Default: false",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_decide",
+    "description": "Ask OpenJev typed questions about visible page text via Codiv (CODIV_API_KEY required). Sends up to maxChars externally; returns compact answers/confidence, not the page. Read-only, never acts. Use for semantic checks/classification; exact text waits use rover_wait. Uncertain/error results include an excerpt for fallback. Confidence is distribution sharpness, not verified accuracy.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "questions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "noul"
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "type",
+                  "instructions"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "choice"
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "criteria": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "instructions",
+                  "criteria"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "score"
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "criteria": {
+                    "minItems": 2,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "instructions",
+                  "criteria"
+                ]
+              }
+            ]
+          },
+          "description": "1–12 named questions: noul (yes/no), choice (2–32 labelled criteria), score (2–10 ordered criteria). Include unknown/none choices when relevant."
+        },
+        "source": {
+          "description": "text (default) or CDP screenshot sent to Codiv for visual checks. Image text cannot be redacted; use only on suitable content.",
+          "type": "string",
+          "enum": [
+            "text",
+            "image"
+          ]
+        },
+        "selector": {
+          "description": "CSS container to read; default main page text. Only send content suitable for Codiv.",
+          "type": "string"
+        },
+        "maxChars": {
+          "description": "Maximum page characters sent; default 6000. Results flag truncation.",
+          "type": "integer",
+          "minimum": 500,
+          "maximum": 12000
+        },
+        "minConfidence": {
+          "description": "Entropy-based confidence threshold; default 0.85. Lower confidence requires model review.",
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1
+        },
+        "waitFor": {
+          "description": "Noul question id to wait until true. Rechecks changed evidence only; at most 5 Codiv requests.",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "description": "waitFor deadline, default 15000 ms. Prefer rover_wait for exact text/selector checks.",
+          "type": "integer",
+          "minimum": 500,
+          "maximum": 60000
+        }
+      },
+      "required": [
+        "questions"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_download",
+    "description": "Track file downloads started by the page via CDP. Use 'wait' BEFORE (or immediately after) clicking a download link to block until the file is saved; 'list' shows downloads seen since the server started. Returns URL, suggested filename and saved path.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "wait",
+            "list"
+          ],
+          "description": "wait = block until a download completes | list = recent downloads"
+        },
+        "savePath": {
+          "description": "wait: absolute path to save the file to. Default: the browser's download location",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "wait: max time in ms. Default: 30000",
+          "type": "number"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_drag_drop",
+    "description": "Drag one element and drop it onto another (mouse down → move → up, works with HTML5 and pointer-event drag libraries). Use it for sortable lists, kanban cards and sliders; for file uploads use rover_upload. Identify each end by CSS selector or text query (role name/label/text). Returns what was dragged where + page state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "fromSelector": {
+          "description": "CSS selector of the drag source",
+          "type": "string"
+        },
+        "toSelector": {
+          "description": "CSS selector of the drop target",
+          "type": "string"
+        },
+        "fromQuery": {
+          "description": "Text query for the drag source (used when fromSelector is omitted)",
+          "type": "string"
+        },
+        "toQuery": {
+          "description": "Text query for the drop target (used when toSelector is omitted)",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_eval",
+    "description": "Run arbitrary JavaScript in the active tab's main frame and return the result (objects JSON-serialized). Use it for data the other tools cannot reach (window state, computed values, scrolling a specific container); prefer rover_read/rover_extract/rover_scan for normal reading and rover_click/rover_type for actions, which have readback and anti-bot hygiene. debug=true reports JS exceptions instead of returning undefined.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "JavaScript to evaluate in the page (an expression or statements; return a value with 'return …' or as the last expression)"
+        },
+        "debug": {
+          "description": "Wrap the code in try/catch and return JS errors explicitly instead of silently returning undefined. Default: false",
+          "type": "boolean"
+        },
+        "maxChars": {
+          "description": "Output character cap; default 4000. Truncation is explicit. Narrow the expression instead of returning full HTML.",
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 50000
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_extract",
+    "description": "Extract structured data from the active tab. Use it instead of rover_read when the page holds tables, lists, link collections, an outline or prices. query modes: 'table' (rows as TSV, first 50 rows per table), 'list' (ul/ol items), 'links' (text → href), 'headings' (markdown outline), 'prices' (currency amounts with context); anything else returns structured text (title, url, headings, links, text). selector scopes the extraction to one container.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Mode: table | list | links | headings | prices. Anything else / omitted: structured text summary",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector to scope the extraction to one part of the page (passed safely, never interpolated)",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_fill_form",
+    "description": "Fill a whole form in one call (2+ fields) — call rover_form_audit first for the exact labels. Keys = field label, placeholder, name attribute, the heading above the field, or a semantic key (email, password, first_name, last_name, phone, zip, city, country, birthday, message…). Handles text, number, date (ISO), rich-text editors, native and custom dropdowns (value = option text), checkboxes/switches (\"true\"/\"false\"), radio groups (key = group label, value = option), file inputs (absolute path). EACH field is read back: '✓', '✗ MISMATCH (shows …)' or '✗ NOT FOUND' — check every line and fix single fields with rover_type/rover_select id. Passwords and {{VAULT}} values are never echoed. submit:true clicks the form's submit button only when all fields verified. Returns the report + page state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          ],
+          "description": "Object (or JSON string) mapping field labels to values, e.g. {\"email\": \"user@example.com\", \"password\": \"{{FIVERR_PW}}\", \"Country\": \"France\", \"I accept the terms\": \"true\", \"plan\": \"Pro\", \"Birth date\": \"1990-05-01\"}. Values may use {{ALIAS}} vault placeholders."
+        },
+        "submit": {
+          "description": "Submit the form after filling (only when every field verified). Default: false",
+          "type": "boolean"
+        },
+        "react": {
+          "description": "Force the native value setter + input/change events instead of typing. Default: auto (used only when a normal fill does not stick)",
+          "type": "boolean"
+        },
+        "human": {
+          "description": "Human-like curved mouse path + char-by-char typing per field. Default: automatic on bot-protected hosts, else false",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "description": "Append a rover_scan to the result: changes = only what changed on the page since the last scan (ids stable, cheap — use it to see dropdown options, validation errors, new rows right away) | full = whole tree | none (default)",
+          "type": "string",
+          "enum": [
+            "none",
+            "changes",
+            "full"
+          ]
+        },
+        "snapshotChars": {
+          "description": "Size cap of the appended snapshot in characters. Default: 4000 for changes, 8000 for full",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_find",
+    "description": "List the elements a text query would match — role, name, frame, visibility, matching strategy — each with an [id] you can pass directly to rover_click / rover_type / rover_select. Use it when rover_click/rover_type returned 'Ambiguous' or 'not found', or to preview a query before acting; use rover_scan for a full overview. Read-only: nothing is clicked.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Text to search for: role name, label, placeholder, aria-label, name/id attribute, or visible text"
+        },
+        "role": {
+          "description": "Restrict to one ARIA role: button, link, textbox, combobox, option, checkbox, radio, tab, menuitem, …",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Max candidates to list. Default: 5",
+          "type": "number"
+        },
+        "semantic": {
+          "description": "Use OpenJev to resolve query intent from element labels (sent to Codiv). Query only, no id/CSS. Uncertainty stops without acting; default false.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_find_text",
+    "description": "OCR the whole screen with the macOS Vision framework and return screen coordinates of text (best fuzzy match for query + up to 30 regions). Use it to get coordinates for os_click in NATIVE apps or when the browser page is not reachable over CDP; for web pages use rover_find / rover_scan (exact, no OCR). Free and local (~0.5 s, no API call). Read-only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Text to search for (exact → substring → fuzzy match). Omit to list all recognized text",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_fingerprint_spoof",
+    "description": "Do NOT use on real accounts. Explains why fingerprint spoofing is OFF and changes nothing (default): Rover's real Brave/Chrome profile is already consistent, and navigator/canvas/WebGL patches are known tamper signatures that make PerimeterX/Cloudflare/DataDome detection MORE likely. For stealth use human timing (automatic) or rover_mode input=os. force=true installs the legacy patches for throwaway testing only. Pro tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "force": {
+          "description": "true = actually inject the legacy patches (raises detection risk; testing only). Default: false (advice only, no change)",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_form_audit",
+    "description": "List every visible form field on the active tab (all frames) with a ref [id] usable by rover_type/rover_select/rover_click/rover_upload, its label (resolved from <label>, aria-label/labelledby, adjacent text, placeholder or name), type, name= attribute, required flag, current value (passwords masked), checked state, select option count, validation errors and whether it is off-screen. Use it BEFORE rover_fill_form on a multi-field form and after filling to verify; use rover_scan when you need non-form elements too.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_help",
+    "description": "Rover's own manual, one topic at a time — read it when you are unsure how to do something with these tools or when a tool keeps failing. Topics: start (the core loop), forms, dropdowns, scripts (rover_script guide), waits, tabs (tabs/popups/dialogs), login (vault + 2FA + sessions), stealth (human mode, real mouse), errors (what each error message means and the fix). No topic = start + the topic list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "description": "start | forms | dropdowns | scripts | waits | tabs | login | stealth | errors | jev | tokens",
+          "type": "string"
+        },
+        "tool": {
+          "description": "Tool name for its complete description and parameter schema.",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_highlight",
+    "description": "Draw a red outline around an element (by id or CSS selector) for 3 seconds so a human watching the screen can see which element is meant. Use it for debugging or demos only; it does not click. Returns the element description.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan/rover_find",
+          "type": "number"
+        },
+        "selector": {
+          "description": "CSS selector (used when id is omitted)",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_hover",
+    "description": "Hover the mouse over an element (by id, query or selector) to reveal tooltips, hover menus or hidden controls, without clicking. Use it before rover_scan when a menu only appears on hover; use rover_click to actually activate. Returns the resolved element.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan or rover_find (preferred)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Text to find the element (role name, label, visible text)",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector (first visible match)",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_hybrid",
+    "description": "LAST RESORT variant of rover_auto: if domQuery is given it first tries a normal CDP rover_click on it, and only when that fails (or when no domQuery is given at all) it falls back to the vision loop (screenshot → Claude → OS click; slow, paid, mouse takeover). Prefer rover_click + rover_find on web pages — this only saves a call when you already expect the CDP path to fail. Requires ANTHROPIC_API_KEY (an Anthropic API key 'sk-ant-api…'); a Claude Code OAuth token (sk-ant-oat…) is NOT valid and is not read. Returns which method succeeded, the step count and the reason. Pro tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task": {
+          "type": "string",
+          "description": "Plain-language task for the vision fallback"
+        },
+        "domQuery": {
+          "description": "Element text/label to try first with a CDP click (rover_click semantics). Omit = straight to the vision loop",
+          "type": "string"
+        },
+        "maxSteps": {
+          "description": "Max vision-loop steps if the CDP click fails. Default: 15",
+          "type": "number"
+        }
+      },
+      "required": [
+        "task"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_iframe",
+    "description": "Return the accessibility tree of one iframe (or a list of all iframes) with numbered [id]s usable by rover_click/rover_type, password values masked. Use it when rover_scan shows the control you need inside an '--- iframe N ---' section and you want only that frame; rover_scan already includes iframes, so this is a focused/cheaper view. iframeIndex 0 = the first iframe, matching rover_scan's headers.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "iframeIndex": {
+          "description": "0-based iframe index as shown in rover_scan's '--- iframe N ---' headers (0 = first iframe). Omit to list all iframes with their URLs.",
+          "type": "number"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_keyboard",
+    "description": "Press a key or shortcut in the active tab via CDP (focus stays wherever the page left it; works even when the browser window is in the background). Use it for Enter/Escape/Tab/arrows or combos like 'Control+a', 'Meta+v' (Ctrl/Cmd/Opt aliases accepted); use rover_type to enter text and os_key only for OS-level shortcuts outside the page. Returns the key pressed + page state (Enter may NAVIGATE or open a DIALOG).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Key or shortcut: 'Enter', 'Escape', 'Tab', 'ArrowDown', 'Control+a', 'Meta+v', 'Shift+Tab' (Ctrl/Cmd/Option aliases are normalized)"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_license",
+    "description": "Show the current Rover license tier (standalone / pro / free) and which Pro tools are gated (rover_auto, rover_hybrid, rover_click_text, rover_click_visual, rover_fingerprint_spoof, rover_batch, rover_network). Use it when a tool answers with a 🔒 message; it re-validates ROVER_LICENSE_KEY and refreshes the in-memory tier.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_metrics",
+    "description": "Return page performance metrics (scope=browser, default), or current-process tool traffic and Codiv usage (scope=tokens, no browser needed). Traffic counts text characters, calls and images, not client/model billed tokens; Codiv usage comes from the provider. No arguments or page text are stored in traffic metrics.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "description": "browser (default): CDP performance; tokens: session usage, no browser access.",
+          "type": "string",
+          "enum": [
+            "browser",
+            "tokens"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_mode",
+    "description": "Show or change how Rover drives the browser at runtime. input=cdp (default): synthetic CDP events, fast, works in the background. input=os: STEALTH — every rover_click / rover_type / rover_select / rover_fill_form / rover_script step moves the REAL mouse along a curved path and types with the REAL keyboard (the browser window is brought to front; the user loses the mouse while it runs; os_kill_switch stops it if they move the mouse). human=on|off|auto: curved paths + think-time in CDP mode (auto = on for bot-protected hosts). Use input=os on sites that still challenge you in CDP mode; switch back to cdp when done.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Input driver: cdp (default) | os (real mouse/keyboard, macOS)",
+          "type": "string",
+          "enum": [
+            "cdp",
+            "os"
+          ]
+        },
+        "human": {
+          "description": "Human-like timing in CDP mode: on | off | auto (default: on for protected hosts)",
+          "type": "string",
+          "enum": [
+            "on",
+            "off",
+            "auto"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_navigate",
+    "description": "Navigate the active tab to a URL (https:// added when missing; localhost/IPs get http://; about:, file:, data: work as-is) or go back/forward/reload. Use rover_tabs new to open a URL in a NEW tab instead. Waits for 'load' up to 15 s, then falls back to DOM-ready. Returns final URL/title plus DIALOG/CHALLENGE flags — call rover_scan afterwards for ids.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "URL to navigate to (scheme optional). Required for action=goto",
+          "type": "string"
+        },
+        "action": {
+          "description": "goto (default) = open url | back | forward | reload",
+          "type": "string",
+          "enum": [
+            "goto",
+            "back",
+            "forward",
+            "reload"
+          ]
+        },
+        "snapshot": {
+          "description": "Append a rover_scan to the result: changes = only what changed on the page since the last scan (ids stable, cheap — use it to see dropdown options, validation errors, new rows right away) | full = whole tree | none (default)",
+          "type": "string",
+          "enum": [
+            "none",
+            "changes",
+            "full"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_network",
+    "description": "Capture and inspect network requests and WebSocket frames across ALL tabs (new tabs and reconnects included). Use it to find the API call behind a UI action or to debug a failing submit; call 'start' BEFORE the action, then 'get'. Actions: start (clear buffer, begin capturing) · get (requests since start, newest last; limit default 50; filter = URL substring, resource type like xhr/fetch/document, or method; each entry tagged with its tab index) · stop (keep buffer) · clear · ws_get / ws_clear (WebSocket frames). Pro tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "get",
+            "stop",
+            "clear",
+            "ws_get",
+            "ws_clear"
+          ],
+          "description": "start | get | stop | clear | ws_get | ws_clear"
+        },
+        "filter": {
+          "description": "get/ws_get: filter by URL substring, resource type (xhr, fetch, document, script…) or HTTP method",
+          "type": "string"
+        },
+        "dir": {
+          "description": "ws_get: only frames in this direction",
+          "type": "string",
+          "enum": [
+            "sent",
+            "received"
+          ]
+        },
+        "limit": {
+          "description": "Max entries to return. Default: 50",
+          "type": "number"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_page",
+    "description": "Cheap state check of the active tab (< 600 chars): URL, title, readyState, tab index/count, pending dialog, anti-bot challenge (Cloudflare, PerimeterX Press&Hold, reCAPTCHA, hCaptcha) with a hint, and the last 3 console errors. Use it first in a task, after a navigation, or whenever a click seems to do nothing — it is far cheaper than rover_scan and does not list elements. Returns only state; use rover_scan for ids and rover_read for text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_pdf",
+    "description": "Save the active tab as a PDF file (print layout) and return its path. Use it to archive an invoice, order or article; use os_screenshot for an image. Default path ~/.rover-mcp/page-<timestamp>.pdf; chrome:// and about: pages cannot be printed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Output path ending in .pdf. Default: ~/.rover-mcp/page-<timestamp>.pdf",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_playbook",
+    "description": "Return the step-by-step recipe for a known site (verified routes, widget types, exact rover_* calls and pitfalls) — read it BEFORE starting a multi-step task on that site. Sites: fiverr (topics: gig = create/edit a gig through the wizard, inbox = read and reply to messages, offers = briefs and custom offers, orders = deliver/extend) · crypto = coingecko / etherscan / coinmarketcap listing and verification forms (what is behind a login, what is behind Cloudflare). Call without topic for the ground rules (bot protection, login state, safety) and the route table.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Site key: 'fiverr', 'crypto' (also accepts coingecko, etherscan)"
+        },
+        "topic": {
+          "description": "fiverr: gig | inbox | offers | orders · crypto: coingecko | etherscan (omit for the overview)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "site"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_popup",
+    "description": "Handle popup windows opened by the page (OAuth 'Sign in with Google', payment windows). Use it when a click opens a separate window; use rover_tabs for ordinary tabs. Actions: list (open popups), wait (block until a new popup appears — it becomes the active page), switch_to_popup (make the newest/matching popup active), switch_to_main (back to the opener), close (close the popup). The active page is what every other rover_* tool acts on. Returns the popup's URL/title.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "list",
+            "wait",
+            "switch_to_popup",
+            "switch_to_main",
+            "close"
+          ],
+          "description": "list | wait | switch_to_popup | switch_to_main | close"
+        },
+        "urlPattern": {
+          "description": "URL substring to match (for wait / switch_to_popup / close)",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Max wait time in ms (for wait). Default: 15000",
+          "type": "number"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_press_hold",
+    "description": "Press-and-hold a hold-to-verify button with a human-like mouse path and a jittered hold (duration × 0.9–1.25); finds the control in the page and all iframes (PerimeterX #px-captcha included — no selector needed). Try it at most ONCE: PerimeterX scores the whole session and repeated failures escalate. If the challenge persists, stop and ask the user to solve it in the browser window. For normal buttons use rover_click.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "selector": {
+          "description": "CSS selector of the button (optional — auto-detected in all frames when omitted)",
+          "type": "string"
+        },
+        "query": {
+          "description": "Text/label of the button (optional, e.g. 'Hold to verify')",
+          "type": "string"
+        },
+        "duration": {
+          "description": "Base hold duration in ms (randomized ×0.9–1.25). Default: 3000",
+          "type": "number"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_read",
+    "description": "Read the visible text of the active tab as clean plain text, capped at maxLength. By default the page's main content only (header, navigation, footer and cookie banners are skipped — scope:\"all\" reads everything); selector reads one element. Use it to understand page content, messages, errors or confirmations; use rover_extract for tables/lists/links, rover_scan when you need clickable ids. Returns 'Page: title / URL: url' followed by the text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "maxLength": {
+          "description": "Max characters to return (the rest is cut). Default: 5000",
+          "type": "number"
+        },
+        "selector": {
+          "description": "CSS selector to read from one element (e.g. 'main', '#order-details') instead of the page",
+          "type": "string"
+        },
+        "scope": {
+          "description": "main (default) = skip header/nav/footer boilerplate | all = the whole page text",
+          "type": "string",
+          "enum": [
+            "main",
+            "all"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_reconnect",
+    "description": "Force a fresh CDP connection to the browser (relaunches it if it is not running). Use it when rover_* tools time out, return 'Target closed' or the browser seems stuck — then call rover_page to confirm which tab is active before acting. Re-resolves the active tab by URL and reports whether the target changed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_scan",
+    "description": "Scan the active tab (main page + every iframe) and return the accessibility tree with a numbered [id] on EVERY interactive element ([clickable] marks custom controls), for rover_click / rover_type / rover_select / rover_hover / rover_upload. Header: URL | Title | N interactive | tab [i] of n. An open modal dialog is listed FIRST with a MODAL OPEN note. Ids: the same element keeps its id across scans of the same page; elements that appear or re-render get new (larger) ids — just use the latest scan. Password values masked. filter shrinks the output; long trees are capped at maxChars with a truncation note (raise it or filter when the part you need is at the end). mode=changes returns only what changed since the previous scan.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "description": "Keep only these elements: all | buttons | inputs (textbox/checkbox/radio/combobox/…) | links | selects (combobox/listbox) | clickable (buttons, links, menu items, tabs, toggles, options). Default: all",
+          "type": "string",
+          "enum": [
+            "all",
+            "buttons",
+            "inputs",
+            "links",
+            "selects",
+            "clickable"
+          ]
+        },
+        "maxChars": {
+          "description": "Cap the output size in characters; extra lines are dropped with a '… +N lines truncated' note. Default: 12000",
+          "type": "number"
+        },
+        "mode": {
+          "description": "full (default) = whole tree | changes = only what changed since the previous rover_scan of this tab (ids are stable across scans, so act on them directly). Use 'changes' after a click/type/select to see what appeared (dropdown options, validation errors, new messages) at a fraction of the tokens.",
+          "type": "string",
+          "enum": [
+            "full",
+            "changes"
+          ]
+        },
+        "scope": {
+          "description": "all (default) | main = skip header, navigation and footer regions (site menus, footers) to focus on the page content",
+          "type": "string",
+          "enum": [
+            "all",
+            "main"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_script",
+    "description": "Run several browser steps in ONE call with human-like pauses between them — the fast path once you know the page (rover_scan / rover_form_audit / rover_playbook first). Stops at the first failing step or challenge/dialog and returns every step's result, captured variables, the page state, what changed and resumeFrom. steps = array of {\"do\": …}: navigate {url} · click {query|id} · type {query|id, text, pressEnter?} · select {query|id, value} · fill {fields} · upload {query, path} · press {key} · scroll {direction, container?} · wait {text|selector, disappear?} · watch · read {selector?, as?} · extract {query} · scan · eval {code} · alert {action} · tab · sleep {ms} · assert {text|selector|url|var} · if {text|…, then:[…], else:[…]} · repeat {steps, times|until}. \"as\":\"x\" captures output → {{x}}; \"optional\":true continues on failure; {{VAULT_ALIAS}} allowed. Saved scripts: action=save/list/show/delete then run by name. Full guide: rover_help topic=scripts. OpenJev: decide {questions, selector?, as?, source?, waitFor?, timeoutMs?} captures as.question for if branches. click/type/select support semantic:true. Uncertainty always stops; see rover_help topic=jev. Click expect:{text?,selector?,url?,timeoutMs?} waits for all supplied conditions after one click. Postcondition failure always stops, even if optional. Scan supports scope and maxChars (alias maxLength). Read/scan/eval outputs are returned separately within maxOutputChars (default 6000), final outputs first; errors and action flags stay visible.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "description": "Array (or JSON string) of steps. Required unless name refers to a saved script",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {}
+            }
+          ]
+        },
+        "vars": {
+          "description": "Object (or JSON string) of variables usable as {{name}} in step strings, e.g. {\"buyer\":\"alice\"}",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "delayMin": {
+          "description": "Min pause between mutating steps in ms. Default: 1000 on bot-protected hosts, 300 elsewhere",
+          "type": "number"
+        },
+        "delayMax": {
+          "description": "Max pause between mutating steps in ms. Default: 2200 on bot-protected hosts, 900 elsewhere",
+          "type": "number"
+        },
+        "stopOnError": {
+          "description": "Stop at the first failed step (default true). false = keep going and report every failure",
+          "type": "boolean"
+        },
+        "resumeFrom": {
+          "description": "1-based top-level step to start from (after fixing a failure)",
+          "type": "number"
+        },
+        "maxJevCalls": {
+          "description": "Semantic request budget (default 12). Each waiting decision reserves 5; uncertainty always stops execution.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "maxOutputChars": {
+          "description": "Shared observation output budget; default 6000. Final reads/scans take priority; action receipts and errors remain visible.",
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 50000
+        },
+        "name": {
+          "description": "Saved-script name: with action=save stores the steps under this name; with action=run (default) and no steps, runs the saved script",
+          "type": "string"
+        },
+        "action": {
+          "description": "run (default) | save (steps + name) | list | show (name) | delete (name)",
+          "type": "string",
+          "enum": [
+            "run",
+            "save",
+            "list",
+            "show",
+            "delete"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_scroll",
+    "description": "Scroll the active tab up/down by an amount, to top/bottom, bring an element into view (selector = CSS or visible text), or scroll INSIDE a scrollable container (container = CSS/text of the list, thread or panel — the mouse wheels over it, so virtualized/lazy lists load more rows). Reports the position before/after and says when nothing moved. Human-paced wheel notches on protected hosts. rover_click already scrolls its target into view.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "description": "up | down | top | bottom. Default: down",
+          "type": "string",
+          "enum": [
+            "up",
+            "down",
+            "top",
+            "bottom"
+          ]
+        },
+        "amount": {
+          "description": "Pixels to scroll for up/down. Default: 500",
+          "type": "number"
+        },
+        "selector": {
+          "description": "CSS selector or visible text of an element to scroll into view (overrides direction)",
+          "type": "string"
+        },
+        "container": {
+          "description": "CSS selector or accessible name of a scrollable container to scroll inside (e.g. '[role=list]', 'Conversations', '#thread')",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_select",
+    "description": "Select an option in a native <select> or a custom dropdown (Radix, cmdk, react-select, MUI, headless-ui: opens the trigger, types to filter when it is a search box, clicks the matching option, then verifies the displayed value). Use it for any dropdown/combobox instead of rover_click on the trigger + option. Target by id (rover_scan/rover_find/rover_form_audit), by label/placeholder/name/adjacent text (query), or CSS selector; value = option text or value attribute. Returns the resolved control, the value now shown (✓ or MISMATCH) and the page state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan, rover_find or rover_form_audit (preferred)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Dropdown label, placeholder, aria-label, name/id attribute, or adjacent text",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector for the dropdown/trigger",
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Option value attribute or visible option text to select"
+        },
+        "semantic": {
+          "description": "Use OpenJev to resolve query intent from element labels (sent to Codiv). Query only, no id/CSS. Uncertainty stops without acting; default false.",
+          "type": "boolean"
+        },
+        "human": {
+          "description": "Human-like mouse path and timing. Default: automatic on bot-protected hosts, else false",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "description": "Append a rover_scan to the result: changes = only what changed on the page since the last scan (ids stable, cheap — use it to see dropdown options, validation errors, new rows right away) | full = whole tree | none (default)",
+          "type": "string",
+          "enum": [
+            "none",
+            "changes",
+            "full"
+          ]
+        },
+        "snapshotChars": {
+          "description": "Size cap of the appended snapshot in characters. Default: 4000 for changes, 8000 for full",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_session",
+    "description": "Save and restore a site's login state (cookies + localStorage) to ~/.rover-mcp/sessions/<name>.json (mode 0600); cookie values are never printed. Use 'status' at the start of a login task to see whether the active tab's domain already has session cookies and which saved sessions match, 'restore' to skip logging in again, 'save' right after a successful login (and after 2FA). Actions: save name [domain] (default scope = the active tab's site) · restore name (adds cookies; localStorage only when the active tab is on that origin — reload afterwards) · list (name, saved date, cookie count, origins) · delete name · status.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "save",
+            "restore",
+            "list",
+            "delete",
+            "status"
+          ],
+          "description": "save | restore | list | delete | status"
+        },
+        "name": {
+          "description": "Session name (letters, digits, . _ -), e.g. 'fiverr'. Required for save/restore/delete",
+          "type": "string"
+        },
+        "domain": {
+          "description": "save: limit to this domain (default: active tab's site)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_set_date",
+    "description": "Set a native date/time field (<input type=date|datetime-local|month|time>) in the format the input expects and read the value back. Use it instead of rover_type for date inputs (typing into them is unreliable); for custom calendar widgets use rover_click on the day. Target by id (rover_scan/rover_form_audit), label/adjacent text (query) or CSS selector — with none given, the page's only date input is used. freezeClock=true additionally overrides window.Date on the page (until reload) for testing time-dependent UIs. Returns the value set + page state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "Date to set, e.g. '2024-03-15', '2024-03-15T14:30' or any Date-parseable string"
+        },
+        "id": {
+          "description": "Element ID of the date input (rover_scan/rover_form_audit)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Label, placeholder, name or adjacent text of the date field",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector of the date input",
+          "type": "string"
+        },
+        "freezeClock": {
+          "description": "Also override window.Date / Date.now() on the page to this instant (testing only). Default: false",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_smart_wait",
+    "description": "Wait for compound conditions: URL change (url substring/glob), load state, network idle and/or text/selector — several may be combined in one call (mode=all waits for each in turn within one timeout budget; mode=any returns on the first satisfied). Use it after rover_click/rover_navigate when you expect a redirect or a SPA route change; use rover_wait for a single element/text. With no condition it waits for network idle (SPAs with long-polling never reach it — pass text/selector instead). Returns which conditions were met and the final URL.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "Wait for this visible text to appear on the page",
+          "type": "string"
+        },
+        "selector": {
+          "description": "Wait for this CSS selector to be visible",
+          "type": "string"
+        },
+        "url": {
+          "description": "Wait until the URL contains this substring (or matches this glob / full URL), e.g. 'dashboard' or '**/orders/*'",
+          "type": "string"
+        },
+        "loadState": {
+          "description": "Wait for this document load state: load | domcontentloaded | networkidle",
+          "type": "string",
+          "enum": [
+            "load",
+            "domcontentloaded",
+            "networkidle"
+          ]
+        },
+        "mode": {
+          "description": "When several conditions are given: all = every condition must be met (sequential, shared timeout) | any = first one wins. Default: all",
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ]
+        },
+        "timeout": {
+          "description": "Total max wait in ms. Default: 10000",
+          "type": "number"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_storage",
+    "description": "Read or write localStorage / sessionStorage of the active tab's origin. Use 'get' without key to list all keys, 'get' with key for one value, 'set'/'delete' to change state (e.g. dismiss an onboarding flag); use rover_cookies for cookies and rover_session to persist a whole login. Returns the value(s) as JSON.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "get",
+            "set",
+            "delete"
+          ],
+          "description": "get | set | delete"
+        },
+        "key": {
+          "description": "Storage key (omit with get to list all keys)",
+          "type": "string"
+        },
+        "value": {
+          "description": "Value to store (for set)",
+          "type": "string"
+        },
+        "storageType": {
+          "description": "local (localStorage, default) | session (sessionStorage)",
+          "type": "string",
+          "enum": [
+            "local",
+            "session"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_tabs",
+    "description": "List open browser tabs (the active tab — the one every other rover_* tool acts on — is marked with *), switch the active tab, open a new tab (becomes active), or close one. Use 'list' when unsure which tab is active or after a NEW TAB flag; use rover_popup for OAuth popup windows specifically. Returns the tab table, or the new active tab's URL/title after switch/new/close.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "list (default) | switch (needs tabIndex) | new (optional url) | close (tabIndex, default: active tab)",
+          "type": "string",
+          "enum": [
+            "list",
+            "switch",
+            "close",
+            "new"
+          ]
+        },
+        "tabIndex": {
+          "description": "Tab index from 'list' for switch/close (close defaults to the active tab)",
+          "type": "number"
+        },
+        "url": {
+          "description": "URL for new (scheme optional; about:blank and file:// work). Default: about:blank",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_tools",
+    "description": "Find specialized tools by keyword, or names=[...] to load their schemas on demand. All Rover capabilities remain available in lean mode.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "names": {
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_trace",
+    "description": "Convert a local bitmap image (PNG/JPG/BMP/GIF/WEBP/TIFF) into a clean SVG vector with potrace (brew install potrace) and Python Pillow; colors=[…] traces each color as its own layer. Utility unrelated to browsing — use it when the user asks for a logo/icon vectorized. Output defaults to <input>.svg; outputPath must be inside ~/.rover-mcp or the input's directory. Returns the SVG path.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "inputPath": {
+          "type": "string",
+          "description": "Absolute path to the input image"
+        },
+        "outputPath": {
+          "description": "Path for the output .svg (inside ~/.rover-mcp or the input image's directory). Default: <input>.svg",
+          "type": "string"
+        },
+        "colors": {
+          "description": "Hex colors (#rrggbb) to trace as separate layers. Default: single black layer via threshold",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "threshold": {
+          "description": "Brightness threshold 0–255 for single-color tracing. Default: 128",
+          "type": "number"
+        }
+      },
+      "required": [
+        "inputPath"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_type",
+    "description": "Type text into an editable field via CDP — the default way to enter text on a web page. Target by id (rover_scan/rover_find/rover_form_audit) or by query matched against the field's label, placeholder, aria-label, name/id, or the text right before it (all frames); only editable fields are considered, never a random input. Use rover_fill_form for several fields at once; rover_type_visual / os_type only if the site ignores CDP input. Values may contain {{ALIAS}} vault placeholders (never echoed). Returns the resolved field, a read-back of its value (passwords masked) — a MISMATCH is reported instead of claiming success — and the page state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan, rover_find or rover_form_audit (preferred)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Field label, placeholder, aria-label, name/id attribute, or adjacent text",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector (first visible match). Prefer id or query.",
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "description": "Text to type. May contain {{ALIAS}} / {{env:ROVER_VAR_X}} placeholders resolved from the vault (the value is never echoed back)"
+        },
+        "clear": {
+          "description": "Clear the field before typing (select-all + Backspace in human mode). Default: true",
+          "type": "boolean"
+        },
+        "semantic": {
+          "description": "Use OpenJev to resolve query intent from element labels (sent to Codiv). Query only, no id/CSS. Uncertainty stops without acting; default false.",
+          "type": "boolean"
+        },
+        "pressEnter": {
+          "description": "Press Enter after typing (submits most single-field forms). Default: false",
+          "type": "boolean"
+        },
+        "human": {
+          "description": "Human-like: click into the field with a curved mouse path, then type char-by-char with 40–140 ms delays (long texts are pasted). Default: automatic on bot-protected hosts, else false",
+          "type": "boolean"
+        },
+        "snapshot": {
+          "description": "Append a rover_scan to the result: changes = only what changed on the page since the last scan (ids stable, cheap — use it to see dropdown options, validation errors, new rows right away) | full = whole tree | none (default)",
+          "type": "string",
+          "enum": [
+            "none",
+            "changes",
+            "full"
+          ]
+        },
+        "snapshotChars": {
+          "description": "Size cap of the appended snapshot in characters. Default: 4000 for changes, 8000 for full",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_type_visual",
+    "description": "Type into a web field with the REAL keyboard: CDP locates the field, the OS cursor moves there and clicks, the field is cleared (Cmd+A, Backspace) and the text is typed char-by-char with human timing. Use it ONLY when rover_type (even with human=true) does not stick because the site filters synthetic input; it brings the browser to the front and takes over mouse and keyboard, and there is no value readback — verify with rover_form_audit afterwards. Target by rover_scan id (preferred) or query.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan, rover_find or rover_form_audit (preferred)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Label, placeholder or nearby text of the field",
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "description": "Text to type (not echoed back in full)"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_upload",
+    "description": "Attach a local file to a file input. Use it for any upload control instead of clicking 'Browse' (that would open a native dialog). Target by id (rover_scan/rover_form_audit), by label/adjacent text (query — a custom dropzone/button is clicked and the native file chooser answered), or by CSS selector; with none of these the page's only file input is used (several → error listing them). Verifies files.length after attaching and returns the file names + page state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Element ID from rover_scan/rover_form_audit (the file input, its label, or the upload button)",
+          "type": "number"
+        },
+        "query": {
+          "description": "Label or nearby text of the file input / dropzone (e.g. 'Avatar', 'Upload logo')",
+          "type": "string"
+        },
+        "selector": {
+          "description": "CSS selector for the file input (hidden inputs are accepted)",
+          "type": "string"
+        },
+        "filePath": {
+          "type": "string",
+          "description": "Absolute path to the file (comma-separated for multiple files on a multiple input)"
+        }
+      },
+      "required": [
+        "filePath"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_wait",
+    "description": "Wait for ONE element (CSS selector) or visible text to appear — or disappear — in any frame of the active tab. Use it after an action when the next control is not there yet (spinners, 'Saved' toasts, modals); use rover_smart_wait for URL changes, load states, network idle or several conditions at once. Never poll with rover_page instead. Returns how long it took, or an error with the current page state when the timeout expires.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "CSS selector (e.g. '#done', 'button.primary') or visible text / placeholder / label (e.g. 'Gig saved'). Plain words are treated as text. (text is accepted as an alias)",
+          "type": "string"
+        },
+        "text": {
+          "description": "Alias of query for visible text",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Max wait time in ms. Default: 10000",
+          "type": "number"
+        },
+        "state": {
+          "description": "State to wait for: visible (default) | attached (in DOM, may be hidden) | hidden | detached (removed). disappear=true implies hidden",
+          "type": "string",
+          "enum": [
+            "visible",
+            "attached",
+            "hidden",
+            "detached"
+          ]
+        },
+        "disappear": {
+          "description": "Wait for the element/text to go away instead of appearing. Default: false",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "rover_watch",
+    "description": "Poll the active tab until visible text appears or until the page (or one container) changes — for waiting on a buyer's reply, an order status flip, a background job, without spending a tool call per check. Polls every intervalMs (default 3000) up to timeoutMs (default 120000, max 600000). Returns the elapsed time and the new lines of text (changes mode) or the line containing the text, plus the page state. Use rover_wait for a control that appears within seconds; use this for minutes-long waits.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "Return as soon as this visible text appears anywhere on the page (case-insensitive)",
+          "type": "string"
+        },
+        "selector": {
+          "description": "Watch only this container (CSS), e.g. '[role=log]' for a chat thread. Default: whole page",
+          "type": "string"
+        },
+        "changes": {
+          "description": "Return on ANY text change in the watched area (default when text is omitted)",
+          "type": "boolean"
+        },
+        "intervalMs": {
+          "description": "Polling interval in ms. Default: 3000 (min 500)",
+          "type": "number"
+        },
+        "timeoutMs": {
+          "description": "Give up after this many ms. Default: 120000 (max 600000)",
+          "type": "number"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "totp",
+    "description": "Store a TOTP (authenticator-app) secret or generate the current 6-digit 2FA code from it. Use 'generate' when a login asks for an authenticator code, then rover_type the code immediately (valid ~30 s; safe=true waits for a fresh window when the current one is about to expire). Use vault for passwords. 'store' verifies the secret by generating once. The secret itself is never returned.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "store",
+            "generate"
+          ],
+          "description": "store | generate"
+        },
+        "alias": {
+          "type": "string",
+          "description": "TOTP alias, e.g. FIVERR (upper-cased)"
+        },
+        "secret": {
+          "description": "Base32 TOTP secret from the site's authenticator setup (for store)",
+          "type": "string"
+        },
+        "safe": {
+          "description": "generate: wait for a fresh 30 s window if the current code is about to expire. Default: true",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "action",
+        "alias"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "vault",
+    "description": "Store and manage secrets (macOS Keychain / AES-256-GCM file) for use as {{ALIAS}} placeholders in rover_type, rover_fill_form and flows — values are substituted server-side and NEVER logged or echoed. Use 'list' to see available aliases before a login, 'set' when the user gives you a credential, 'check' to confirm one exists. Aliases are upper-cased. For 2FA secrets use totp instead. Returns alias names only, never values.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "set",
+            "list",
+            "delete",
+            "check"
+          ],
+          "description": "set | list | delete | check"
+        },
+        "alias": {
+          "description": "Alias name, e.g. FIVERR_PW (upper-cased). Required for set/delete/check",
+          "type": "string"
+        },
+        "value": {
+          "description": "The secret value. Required for set",
+          "type": "string"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  }
+]
