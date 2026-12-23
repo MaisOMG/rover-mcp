@@ -198,17 +198,17 @@ export async function ensureBrowser(): Promise<void> {
   browser = null;
   context = null;
 
-  // If explicit port set via env, use that
+  // If explicit port set via env, use only that: never fall back to another profile's browser
   if (CDP_PORT > 0) {
-    if (await tryConnect(CDP_PORT)) { savePort(CDP_PORT); return; }
+    if (await tryConnect(CDP_PORT)) return;
+  } else {
+    // Try saved port from last session (so we reconnect to the same browser)
+    const savedPort = readSavedPort();
+    if (savedPort && await tryConnect(savedPort, 2000)) return;
+
+    // Try default port
+    if (await tryConnect(DEFAULT_CDP_PORT, 1500)) { savePort(DEFAULT_CDP_PORT); return; }
   }
-
-  // Try saved port from last session (so we reconnect to the same browser)
-  const savedPort = readSavedPort();
-  if (savedPort && await tryConnect(savedPort, 2000)) return;
-
-  // Try default port
-  if (await tryConnect(DEFAULT_CDP_PORT, 1500)) { savePort(DEFAULT_CDP_PORT); return; }
 
   // No existing browser — launch our own on the default port
   const browserPath = findBrowserPath();
@@ -266,6 +266,7 @@ export async function getActivePage(opts?: { allowDialog?: boolean }): Promise<P
   await ensureBrowser();
   if (!context) throw new Error("No browser context");
 
+  const ownTabs = process.env.ROVER_OWN_TAB === "1";
   let page = activePage;
   if (!page || page.isClosed() || !context.pages().includes(page)) {
     const pages = context.pages();
@@ -273,7 +274,7 @@ export async function getActivePage(opts?: { allowDialog?: boolean }): Promise<P
     const owned = [...ownedPages].filter(p => pages.includes(p));
     if (owned.length) {
       page = owned[owned.length - 1];
-    } else if (pages.length === 0) {
+    } else if (pages.length === 0 || ownTabs) {
       page = await context.newPage();
       setupPageListeners(page);
       ownedPages.add(page);

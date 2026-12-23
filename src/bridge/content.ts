@@ -2,7 +2,7 @@
 // Split from playwright-bridge.ts (one scope) — see playwright-bridge.ts for the barrel.
 
 import { type Page, type BrowserContext, type Download } from "playwright-core";
-import { mkdirSync, writeFileSync } from "fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join, dirname } from "path";
 import { READ_TIMEOUT_MS, ROVER_DIR, cleanError, consoleBuffer, downloadBuffer, net, networkBuffer, shortUrl, sleep, withTimeout, wsBuffer } from "./state.js";
@@ -203,7 +203,7 @@ export const EXTRACT_FN = (args: { mode: ExtractMode; selector: string | null })
     }
     case "prices": {
       const text = clean((rootEl as HTMLElement).innerText || "");
-      const re = /(?:[$€£¥₹]\s?\d[\d,]*(?:\.\d{1,2})?|\d[\d,]*(?:\.\d{1,2})?\s?(?:USD|EUR|GBP|INR|CAD|AUD|JPY|€|£|\$))/g;
+      const re = /(?:[$€£¥₹]\s?(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)(?:[.,]\d{1,2})?(?!\d)|(?:\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)(?:[.,]\d{1,2})?(?!\d)\s?(?:USD|EUR|GBP|INR|CAD|AUD|JPY|€|£|\$))/g;
       const hits: string[] = [];
       let m: RegExpExecArray | null;
       while ((m = re.exec(text)) && hits.length < 100) {
@@ -270,6 +270,14 @@ export async function playwrightDownload(action: string, savePath?: string, time
 
     case "wait":
       const page = await getActivePage();
+      const recent = [...downloadBuffer].reverse().find(d => d.path && !d.saved && Date.now() - d.timestamp < 60000);
+      if (recent) {
+        const dest = savePath || join(homedir(), "Downloads", recent.suggestedFilename);
+        mkdirSync(dirname(dest), { recursive: true });
+        copyFileSync(recent.path!, dest);
+        recent.saved = true;
+        return { url: recent.url, path: dest, filename: recent.suggestedFilename };
+      }
       const download = await page.waitForEvent("download", { timeout });
       const path = savePath || join(homedir(), "Downloads", download.suggestedFilename());
       await download.saveAs(path);

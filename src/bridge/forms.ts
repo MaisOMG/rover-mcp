@@ -1096,7 +1096,7 @@ export async function playwrightUpload(filePath: string, options?: { selector?: 
   const page = await getActivePage();
   const beforeUrl = page.url();
   const beforePages = page.context().pages().length;
-  const paths = filePath.split(/\s*[,;]\s*|\n/).map(p => p.trim()).filter(Boolean);
+  const paths = existsSync(filePath) ? [filePath] : filePath.split(/\s*[,;]\s*|\n/).map(p => p.trim()).filter(Boolean);
   for (const p of paths) if (!existsSync(p)) throw new Error(`File not found: ${p} — pass an absolute path to an existing file.`);
 
   let input: Locator | null = null;

@@ -571,6 +571,8 @@ export async function resolveRef(id: number): Promise<{ frame: Page | Frame; loc
   const page = await getActivePage();
   const label = `#${id} (${ref.role}${ref.name ? ` "${ref.name}"` : ""})`;
 
+  if (ref.page && ref.page !== page) throw new Error(`${label} was read on another tab. Switch back with rover_tabs or run rover_scan here.`);
+
   // Refs from rover_find: re-run the same query and pick the same candidate
   if (ref.find) {
     const cands = await findCandidates(ref.find.query, ref.find.kind, { limit: 20, all: true });

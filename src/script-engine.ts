@@ -315,18 +315,18 @@ export async function runScript(steps: Step[], opts: ScriptOptions = {}): Promis
       case "navigate": return pw.playwrightNavigate(await sub(s.url), s.action && s.action !== "goto" ? s.action : undefined);
       case "click": return pw.playwrightClick({ ...target, doubleClick: s.doubleClick, human, expect: s.expect });
       case "type": {
-        const before = secretUsed;
+        secretUsed = false;
         const text = (await sub(s.text))!;
-        return pw.playwrightType(text, { ...target, clear: s.clear !== false, pressEnter: s.pressEnter, human, secret: secretUsed && !before });
+        return pw.playwrightType(text, { ...target, clear: s.clear !== false, pressEnter: s.pressEnter, human, secret: secretUsed });
       }
       case "select": return pw.playwrightSelect((await sub(s.value ?? s.text))!, { ...target, human });
       case "fill": {
         const fields: Record<string, string> = {};
         const secretKeys = new Set<string>();
         for (const [k, v] of Object.entries(s.fields as Record<string, string>)) {
-          const before = secretUsed;
+          secretUsed = false;
           fields[k] = (await sub(v === null || v === undefined ? "" : String(v)))!;
-          if (secretUsed && !before) secretKeys.add(k);
+          if (secretUsed) secretKeys.add(k);
         }
         const r = await pw.playwrightFillForm(fields, { submit: s.submit, react: s.react, human, secretKeys });
         if (/✗/.test(r)) throw new Error(r.split("\n").filter(l => /✗/.test(l)).join(" | ").slice(0, 400) || "a field failed");

@@ -134,23 +134,14 @@ export async function playwrightStorage(action: string, key?: string, value?: st
 
 export async function playwrightCookieAccept(): Promise<string> {
   const page = await getActivePage();
-  const selectors = [
-    'button:has-text("Accept")', 'button:has-text("Accept All")',
-    'button:has-text("Accepter")', 'button:has-text("Tout accepter")',
-    'button:has-text("Agree")', 'button:has-text("OK")',
-    'button:has-text("Got it")', 'button:has-text("I agree")',
-    '[id*="cookie"] button', '[class*="cookie"] button',
-    '[id*="consent"] button', '[class*="consent"] button',
-  ];
-
-  for (const sel of selectors) {
-    try {
-      const btn = page.locator(sel).first();
-      if (await btn.isVisible({ timeout: 1000 })) {
-        await btn.click({ timeout: 3000, noWaitAfter: true });
-        return `Cookie banner accepted via: ${sel}`;
-      }
-    } catch {}
+  const accept = /^(tout accepter|accepter( tout)?|accept( all)?( cookies)?|j'accepte|i agree|agree|got it|ok)$/i;
+  for (const frame of page.frames()) {
+    const btn = frame.getByRole("button", { name: accept }).first();
+    if (await btn.isVisible().catch(() => false)) {
+      const label = (await btn.innerText().catch(() => "")).trim();
+      await btn.click({ timeout: 3000, noWaitAfter: true });
+      return `Cookie banner accepted via: "${label}"`;
+    }
   }
   return "No cookie banner found";
 }

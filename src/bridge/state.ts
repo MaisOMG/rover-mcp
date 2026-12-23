@@ -8,7 +8,7 @@ import type { Kind } from "./targeting.js";
 // ── Config ──────────────────────────────────────────────────────────
 
 export const ROVER_DIR = join(homedir(), ".rover-mcp");
-export const USER_DATA_DIR = join(ROVER_DIR, "browser-data");
+export const USER_DATA_DIR = process.env.ROVER_USER_DATA_DIR || join(ROVER_DIR, "browser-data");
 export const PORT_FILE = join(ROVER_DIR, "cdp-port");
 export const DEFAULT_CDP_PORT = 9222;
 export const CDP_PORT = parseInt(process.env.ROVER_CDP_PORT || "0") || 0; // 0 = use default
@@ -120,7 +120,7 @@ export interface NetEntry { method: string; url: string; status?: number; type?:
 export const networkBuffer: NetEntry[] = [];
 export const wsBuffer: { url: string; data: string; direction: "sent" | "received"; timestamp: number; tab: number }[] = [];
 export const pendingDialogs = new Map<Page, Dialog>();
-export const downloadBuffer: { url: string; path: string | null; suggestedFilename: string; timestamp: number }[] = [];
+export const downloadBuffer: { url: string; path: string | null; suggestedFilename: string; timestamp: number; saved?: boolean }[] = [];
 export const listenedPages = new WeakSet<Page>();
 export const listenedContexts = new WeakSet<BrowserContext>();
 export const listenedSockets = new WeakSet<object>();

@@ -114,7 +114,7 @@ function tool<S extends Shape>(
       return await handler(args ?? ({} as Args<S>));
     } catch (e: any) {
       const msg = pw.cleanError(e);
-      return text(onError ? onError(msg, args) : `Error: ${msg}${connectionHint(msg)}`);
+      return { ...text(onError ? onError(msg, args) : `Error: ${msg}${connectionHint(msg)}`), isError: true };
     }
   };
   const measured = async (args: Args<S>): Promise<ToolResult> => {
