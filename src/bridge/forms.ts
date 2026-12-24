@@ -339,11 +339,11 @@ export async function playwrightFormAudit(): Promise<string> {
         refMap.set(refId, { role: f.hiddenFile ? "file" : "textbox", name: f.label, frameIndex: fi, nth: 0, attrToken: f.token, page });
       } else {
         for (const [id, r] of refMap) {
-          if (!r.find && r.frameIndex === fi && r.role === f.role && r.name === f.accName && r.nth === f.nth) { refId = id; break; }
+          if (!r.find && r.page === page && r.frameIndex === fi && r.role === f.role && r.name === f.accName && r.nth === f.nth) { refId = id; break; }
         }
         if (!refId && f.role !== "file") {
           refId = nextRefId();
-          refMap.set(refId, { role: f.role, name: f.accName, frameIndex: fi, nth: f.nth });
+          refMap.set(refId, { role: f.role, name: f.accName, frameIndex: fi, nth: f.nth, page });
         }
       }
       all.push({ ...f, frameIndex: fi, refId });

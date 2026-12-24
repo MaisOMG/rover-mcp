@@ -61,7 +61,7 @@ export interface ScriptOptions {
   resumeFrom?: number;
   maxJevCalls?: number;
   /** Resolve {{ALIAS}} vault placeholders; returns the substituted text and whether a secret went in. */
-  resolveSecrets?: (s: string) => Promise<{ text: string; substituted: boolean; missing: string[] }>;
+  resolveSecrets?: (s: string) => Promise<{ text: string; substituted: boolean; missing: string[]; values: string[] }>;
 }
 
 export interface StepResult { label: string; ok: boolean; detail: string; ms: number; skipped?: boolean; output?: string }
@@ -262,6 +262,9 @@ export async function runScript(steps: Step[], opts: ScriptOptions = {}): Promis
   let failedAt: number | undefined;
   let stopReason: string | undefined;
   let secretUsed = false;
+  // Every secret resolved during the run, hidden from whatever the script reports (URLs, read-backs, page text, errors)
+  const secrets = new Set<string>();
+  const mask = (s: string): string => maskSecrets(s, secrets);
   let jevCalls = 0;
   const maxJevCalls = opts.maxJevCalls ?? 12;
   if (!Number.isInteger(maxJevCalls) || maxJevCalls < 0 || maxJevCalls > 50) throw new Error("maxJevCalls must be an integer from 0 to 50");
@@ -281,6 +284,7 @@ export async function runScript(steps: Step[], opts: ScriptOptions = {}): Promis
       const r = await opts.resolveSecrets(out);
       if (r.missing.length) throw new Error(`unknown variable/alias ${r.missing.map(x => `{{${x}}}`).join(", ")} — pass it in vars, capture it with "as", or store it in the vault`);
       if (r.substituted) secretUsed = true;
+      for (const v of r.values) secrets.add(v);
       out = r.text;
     }
     return out;
@@ -421,6 +425,7 @@ export async function runScript(steps: Step[], opts: ScriptOptions = {}): Promis
       try {
         let detail = await runOne(s, label);
         if (s.as) vars[s.as] = String(detail ?? "").slice(0, 20_000);
+        detail = mask(String(detail ?? ""));
         const observation = ["read", "extract", "scan", "eval", "decide", "watch"].includes(s.do!);
         // Keep useful observations separate from repetitive action receipts. They are budgeted when rendered.
         const flags = String(detail).match(/\[(?:NAVIGATED|NEW TAB|DIALOG pending|CHALLENGE:)[^\]]*\]/g) || [];
@@ -434,7 +439,7 @@ export async function runScript(steps: Step[], opts: ScriptOptions = {}): Promis
           if (!(next && next.do === "alert")) { stopReason = `a dialog opened after ${label} — add an {"do":"alert","action":"accept|dismiss"} step or handle it with rover_alert`; return false; }
         }
       } catch (e: any) {
-        const msg = pw.cleanError(e);
+        const msg = mask(pw.cleanError(e));
         const abstained = e instanceof JevAbstentionError || e instanceof PostconditionError || s.do === "decide" || !!s.semantic;
         results.push({ label, ok: false, detail: `${name}: ${msg}`, ms: Date.now() - t, skipped: !!s.optional && !abstained });
         if (s.optional && !abstained) continue;
@@ -466,7 +471,18 @@ export async function runScript(steps: Step[], opts: ScriptOptions = {}): Promis
   const ok = failedAt === undefined && !stopReason;
   // completed/total count TOP-LEVEL steps (nested branch/loop steps are listed but not counted)
   const topOk = new Set(results.filter(r => r.ok && !r.skipped && !r.label.includes(".")).map(r => r.label));
-  return { ok, steps: results, completed: topOk.size, total: steps.length, failedAt, stopReason, vars, elapsedMs: Date.now() - t0, delay, pageState, changes };
+  for (const k of Object.keys(vars)) vars[k] = mask(String(vars[k]));
+  return { ok, steps: results, completed: topOk.size, total: steps.length, failedAt, stopReason, vars, elapsedMs: Date.now() - t0, delay, pageState: mask(pageState), changes: changes && mask(changes) };
+}
+
+/** Replace secrets by the mask, URL-encoded or not, including one cut short by an ellipsis ("?token=abcd…"). */
+function maskSecrets(s: string, secrets: Set<string>): string {
+  const forms = [...secrets].flatMap(v => [v, encodeURIComponent(v), encodeURI(v)]).filter((v, i, all) => v.length > 2 && all.indexOf(v) === i).sort((a, b) => b.length - a.length);
+  for (const f of forms) {
+    s = s.split(f).join(pw.MASK);
+    for (let n = f.length - 1; n > 2; n--) s = s.split(`${f.slice(0, n)}…`).join(`${pw.MASK}…`);
+  }
+  return s;
 }
 
 function topIndex(label: string): number { return Number(String(label).split(".")[0]) || 1; }
